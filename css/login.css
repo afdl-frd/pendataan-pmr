@@ -1,0 +1,49 @@
+* { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Plus Jakarta Sans', sans-serif; }
+body {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle at top right, #ffe4e6, #0f172a 75%);
+  padding: 20px;
+}
+.login-card {
+  background: #ffffff;
+  width: 100%;
+  max-width: 410px;
+  padding: 36px 32px;
+  border-radius: 24px;
+  box-shadow: 0 25px 50px -12px rgba(0,0,0,0.45);
+  text-align: center;
+}
+.login-logo {
+  width: 60px; height: 60px;
+  margin: 0 auto 16px;
+  border-radius: 18px;
+  background: #b40c30;
+  color: #fff;
+  display: grid;
+  place-items: center;
+  font-size: 30px;
+}
+.login-card h2 { font-size: 22px; font-weight: 800; color: #0f172a; margin-bottom: 6px; }
+.login-card p { font-size: 13px; color: #64748b; margin-bottom: 24px; }
+.input-group { text-align: left; margin-bottom: 16px; }
+.input-group label { display: block; font-size: 12px; font-weight: 700; color: #334155; margin-bottom: 6px; }
+.input-icon { position: relative; }
+.input-icon i { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: #94a3b8; }
+.input-icon input {
+  width: 100%; padding: 12px 14px 12px 40px;
+  border: 1.5px solid #e2e8f0; border-radius: 12px; font-size: 14px; outline: none; transition: .2s;
+}
+.input-icon input:focus { border-color: #b40c30; }
+.btn-login {
+  width: 100%; padding: 13px; border: none; border-radius: 12px;
+  background: #b40c30; color: #fff; font-weight: 700; font-size: 14px;
+  cursor: pointer; display: flex; justify-content: center; align-items: center; gap: 8px;
+  margin-top: 8px; transition: .2s;
+}
+.btn-login:hover { background: #b40c30; }
+.alert-error { background: #fee2e2; color: #b91c1c; padding: 10px; border-radius: 10px; font-size: 12px; font-weight: 600; margin-bottom: 16px; }
+.login-hint { margin-top: 16px; padding: 8px; background: #f8fafc; border-radius: 8px; color: #64748b; }
+.back-link { display: inline-flex; align-items: center; gap: 4px; margin-top: 18px; font-size: 13px; font-weight: 600; color: #64748b; text-decoration: none; }
+.back-link:hover { color: #b40c30; }

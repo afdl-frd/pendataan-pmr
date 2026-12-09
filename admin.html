@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Super Admin Dashboard - SIAMO Fasilitator PMR</title>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/remixicon@4.2.0/fonts/remixicon.css" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link rel="stylesheet" href="css/admin.css" />
+  <script src="js/config.js"></script>
+  <script src="js/auth.js"></script>
+  <script>requireAdminAuth();</script>
+</head>
+<body>
+
+  <div class="admin-layout">
+    <aside class="sidebar">
+      <div class="sidebar-brand">
+        <div class="logo-box"><i class="ri-heart-pulse-fill"></i></div>
+        <div>
+          <h2>PENDATAAN FASILITATOR</h2>
+          <span>PMI Kota Pontianak</span>
+        </div>
+      </div>
+
+      <nav class="sidebar-menu">
+        <button class="menu-item active" onclick="switchTab('overview', this)">
+          <i class="ri-dashboard-3-line"></i> Rekap Sekolah & Grafik
+        </button>
+        <button class="menu-item" onclick="switchTab('facilitators', this)">
+          <i class="ri-user-settings-line"></i> Persetujuan & Data Fasil
+          <span class="badge-pill" id="pendingCountBadge">0</span>
+        </button>
+        <button class="menu-item" onclick="switchTab('map-data', this)">
+          <i class="ri-map-pin-2-line"></i> Peta & Data Wilayah
+        </button>
+        <button class="menu-item" onclick="switchTab('books', this)">
+          <i class="ri-book-2-line"></i> Upload & Kelola Buku
+        </button>
+        <button class="menu-item" onclick="switchTab('master-sekolah', this)">
+  <i class="ri-building-4-line"></i> Master Data Sekolah
+</button>
+        <a href="index.html" target="_blank" class="menu-item">
+          <i class="ri-external-link-line"></i> Lihat Web Publik
+        </a>
+      </nav>
+
+      <div class="sidebar-footer">
+        <button class="btn-logout" onclick="logoutAdmin()">
+          <i class="ri-logout-box-r-line"></i> Keluar Admin
+        </button>
+      </div>
+    </aside>
+
+    <main class="main-panel">
+      <header class="topbar">
+        <div>
+          <h1 id="pageHeading">Rekap Siswa Per Sekolah & Statistik</h1>
+          <p>Status Penyimpanan: <strong id="adminSyncStatus">Memeriksa koneksi...</strong></p>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn-reset" onclick="reloadFromCloud()">
+            <i class="ri-cloud-line"></i> Muat Ulang Server
+          </button>
+          <!--<button class="btn-reset" onclick="resetDemoData()">
+            <i class="ri-refresh-line"></i> Reset Data Awal
+          </button>-->
+        </div>
+      </header>
+
+      <!-- TAB REKAP PER SEKOLAH & GRAFIK BATANG + LINGKARAN -->
+      <section id="tab-overview" class="tab-section active">
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <span>Total Fasilitator Aktif</span>
+            <h3 id="kpiFasil">0</h3>
+          </div>
+          <div class="kpi-card">
+            <span>Total Sekolah Binaan</span>
+            <h3 id="kpiSekolah">0</h3>
+          </div>
+          <div class="kpi-card">
+            <span>Total Siswa Laki-Laki</span>
+            <h3 id="kpiMale" style="color:#2563eb;">0</h3>
+          </div>
+          <div class="kpi-card">
+            <span>Total Siswa Perempuan</span>
+            <h3 id="kpiFemale" style="color:#db2777;">0</h3>
+          </div>
+        </div>
+
+            <div class="stats-grid" id="pmrLevelStatsGrid" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:14px; margin-top:14px;">
+      <div class="card stat-card">
+        <div style="font-size:12px; color:#64748b; font-weight:600;">PMR Madya (SMP / MTs)</div>
+        <div id="statMadyaTotal" style="font-size:26px; font-weight:800; color:hsl(58, 100%, 45%); margin:4px 0;">0</div>
+        <div id="statMadyaGender" style="font-size:12px; color:#334155;">0 Laki-Laki • 0 Perempuan (0 Sekolah)</div>
+      </div>
+
+      <div class="card stat-card">
+        <div style="font-size:12px; color:#64748b; font-weight:600;">PMR Wira (SMA / SMK / MA)</div>
+        <div id="statWiraTotal" style="font-size:26px; font-weight:800; color:#2563eb; margin:4px 0;">0</div>
+        <div id="statWiraGender" style="font-size:12px; color:#334155;">0 Laki-Laki • 0 Perempuan (0 Sekolah)</div>
+      </div>
+    </div>
+
+
+        <div class="charts-grid">
+          <div class="chart-card">
+            <h3>Grafik Batang Siswa Per Sekolah (Laki-Laki vs Perempuan)</h3>
+            <canvas id="schoolBarChart"></canvas>
+          </div>
+          <div class="chart-card">
+            <h3>Grafik Lingkaran Distribusi Siswa Per Sekolah</h3>
+            <canvas id="schoolPieChart"></canvas>
+          </div>
+        </div>
+
+        <div class="card-box" style="margin-top:24px;">
+          <h3><i class="ri-school-line" style="color:#e11d48;"></i> Rekap Data Siswa Per Sekolah</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Nama Sekolah</th>
+                  <th>Kecamatan Pontianak</th>
+                  <th>Tahun Update</th>
+                  <th>Laki-Laki</th>
+                  <th>Perempuan</th>
+                  <th>Total Siswa</th>
+                  <th>Asisten Fasil</th>
+                  <th>Fasilitator</th>
+                </tr>
+              </thead>
+              <tbody id="schoolRecapTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+      <!-- TAB PERSETUJUAN & DATA FASILITATOR -->
+      <section id="tab-facilitators" class="tab-section">
+        <div class="card-box" style="margin-bottom:24px;">
+          <h3><i class="ri-time-line" style="color:#d97706;"></i> Menunggu Persetujuan Login (Pending)</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Foto & Nama Fasil</th>
+                  <th>Email & WA</th>
+                  <th>Jenis Kelamin</th>
+                  <th>Status</th>
+                  <th>Persetujuan</th>
+                </tr>
+              </thead>
+              <tbody id="pendingTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card-box">
+          <h3><i class="ri-checkbox-circle-line" style="color:#16a34a;"></i> Data Fasilitator & Sekolah Terdaftar</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Foto & Fasilitator</th>
+                  <th>Sekolah & Kecamatan</th>
+                  <th>Total Anggota</th>
+                  <th>L / P</th>
+                  <th>Asisten Fasil</th>
+                  <th>Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="approvedTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB PETA & DATA WILAYAH PONTIANAK -->
+      <section id="tab-map-data" class="tab-section">
+        <div class="card-box" style="margin-bottom:20px;">
+          <h3><i class="ri-map-2-line" style="color:#e11d48;"></i> Peta Titik Sekolah & Kecamatan Kota Pontianak</h3>
+          <div id="adminPontianakMap" style="width:100%; height:360px; border-radius:12px; margin-top:12px; border:1px solid #e2e8f0; z-index:1;"></div>
+        </div>
+
+        <div class="card-box">
+          <h3>Rekap Data Peta Sekolah Terdaftar</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Nama Sekolah</th>
+                  <th>Kecamatan Pontianak</th>
+                  <th>Email Sekolah</th>
+                  <th>Tahun</th>
+                  <th>Fasilitator</th>
+                  <th>Siswa (L / P)</th>
+                </tr>
+              </thead>
+              <tbody id="adminMapSchoolsBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section id="tab-master-sekolah" class="tab-section">
+  <div class="card" style="margin-bottom: 20px;">
+    <h3 style="margin-bottom: 12px;"><i class="ri-add-circle-line"></i> Tambah / Edit Master Sekolah Pontianak</h3>
+    <form id="masterSchoolForm" class="form-stack">
+      <input type="hidden" id="msEditId" value="" />
+      <div class="form-row">
+        <div class="form-group">
+          <label>Wilayah Kecamatan</label>
+          <select id="msDistrict" required>
+            <option value="pontianak-kota">Pontianak Kota</option>
+            <option value="pontianak-utara">Pontianak Utara</option>
+            <option value="pontianak-selatan">Pontianak Selatan</option>
+            <option value="pontianak-timur">Pontianak Timur</option>
+            <option value="pontianak-barat">Pontianak Barat</option>
+            <option value="pontianak-tenggara">Pontianak Tenggara</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Nama Sekolah</label>
+          <input type="text" id="msName" required placeholder="Contoh: SMP Negeri 7 Pontianak" />
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>Alamat Lengkap Sekolah</label>
+        <input type="text" id="msAddress" required placeholder="Contoh: Jl. Apel No. 45, Sungai Jawi Luar..." />
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label>Latitude (Koordinat Lintang)</label>
+          <input type="number" step="any" id="msLat" required placeholder="Contoh: -0.024500" />
+        </div>
+        <div class="form-group">
+          <label>Longitude (Koordinat Bujur)</label>
+          <input type="number" step="any" id="msLng" required placeholder="Contoh: 109.331200" />
+        </div>
+      </div>
+
+      <div style="display:flex; gap:10px;">
+        <button type="submit" id="btnSaveMasterSchool" class="btn btn-primary">
+          <i class="ri-save-3-line"></i> Simpan
+        </button>
+        <button type="button" id="btnCancelEditMaster" class="btn btn-outline" style="display:none;" onclick="resetMasterSchoolForm()">
+          Batal Edit
+        </button>
+      </div>
+    </form>
+  </div>
+
+  <div class="card">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+      <h3><i class="ri-list-check-2"></i> Daftar Sekolah Berdasarkan Kecamatan</h3>
+      <span id="msTotalBadge" class="pill-tag" style="margin:0;">0 Sekolah</span>
+    </div>
+
+    <div id="msDistrictNav" style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:16px;"></div>
+
+    <div class="table-responsive">
+      <table>
+        <thead>
+          <tr>
+            <th>Nama Sekolah</th>
+            <th>Kecamatan</th>
+            <th>Alamat Lengkap</th>
+            <th>Koordinat & Maps</th>
+            <th>Aksi</th>
+          </tr>
+        </thead>
+        <tbody id="masterSchoolTableBody"></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+      <!-- TAB UPLOAD & KELOLA BUKU -->
+      <section id="tab-books" class="tab-section">
+        <div class="card-box" style="margin-bottom:24px;">
+          <h3>Upload / Tambah Buku & Modul PMR (Tersimpan ke Google Sheets)</h3>
+          <form id="addBookForm" class="book-form-grid">
+            <input type="text" id="bookTitle" placeholder="Judul Buku / Modul PMR" required />
+            <select id="bookCategory">
+              <option value="Materi Pokok">Materi Pokok</option>
+              <option value="Pedoman Pembina">Pedoman Pembina</option>
+              <option value="Kesiapsiagaan">Kesiapsiagaan</option>
+            </select>
+            <input type="text" id="bookLevel" placeholder="Tingkatan (Contoh: Madya & Wira)" required />
+            <input type="url" id="bookUrl" placeholder="URL Google Drive / PDF Buku" required />
+            <button type="submit" id="btnAddBook" class="btn-primary">Simpan Buku ke Sheet</button>
+          </form>
+        </div>
+
+        <div class="card-box">
+          <h3>Daftar Buku Terpublikasi</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Judul Buku</th>
+                  <th>Kategori</th>
+                  <th>Tingkatan</th>
+                  <th>Tautan</th>
+                  <th>Hapus</th>
+                </tr>
+              </thead>
+              <tbody id="adminBooksTable"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="js/data-pontianak.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/admin.js"></script>
+</body>
+</html>

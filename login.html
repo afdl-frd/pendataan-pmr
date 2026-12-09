@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Login Admin - SIAMO Fasilitator PMR Pontianak</title>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/remixicon@4.2.0/fonts/remixicon.css" rel="stylesheet">
+  <link rel="stylesheet" href="css/login.css" />
+</head>
+<body>
+  <div class="login-wrapper">
+    <div class="login-card">
+      <div class="login-logo">
+        <i class="ri-shield-cross-fill"></i>
+      </div>
+      <h2>Portal Pengelola PMI</h2>
+      <p>Masuk untuk mengelola data fasilitator, peta sekolah, dan pustaka buku PMR Pontianak.</p>
+
+      <div id="loginAlert" class="alert-error" style="display:none;"></div>
+
+      <form id="adminLoginForm">
+        <div class="input-group">
+          <label>Username Admin</label>
+          <div class="input-icon">
+            <i class="ri-user-3-line"></i>
+            <input type="text" id="username" required placeholder="Masukkan username" />
+          </div>
+        </div>
+
+        <div class="input-group">
+          <label>Kata Sandi</label>
+          <div class="input-icon">
+            <i class="ri-lock-password-line"></i>
+            <input type="password" id="password" required placeholder="••••••••" />
+          </div>
+        </div>
+
+        <button type="submit" class="btn-login">
+          Masuk ke Dashboard <i class="ri-arrow-right-line"></i>
+        </button>
+      </form>
+
+      <div class="login-hint">
+        <small>Default Demo: <strong>admin_pmi</strong> / <strong>pontianak2026</strong></small>
+      </div>
+
+      <a href="index.html" class="back-link"><i class="ri-arrow-left-s-line"></i> Kembali ke Beranda Publik</a>
+    </div>
+  </div>
+
+  <script src="js/config.js"></script>
+  <script src="js/auth.js"></script>
+</body>
+</html>
