@@ -1,7 +1,10 @@
 :root {
-  --primary: #c6002b;
+--primary: #c6002b;
   --primary-dark: #8e0222;
   --primary-soft: #fff1f2;
+  --float-accent: #e11d48;
+  --float-glow: rgba(225, 29, 72, 0.45);
+  --nav-pill-bg: linear-gradient(135deg, #7f071f 0%, #560314 100%);
   --bg: #f4f6f9;
   --surface: #ffffff;
   --surface-subtle: #f8fafc;
@@ -10,8 +13,7 @@
   --border: #e2e8f0;
   --shadow-sm: 0 2px 8px rgba(15, 23, 42, 0.04);
   --shadow-md: 0 10px 28px rgba(15, 23, 42, 0.07);
-  --radius: 16px;
-}
+  --radius: 16px;}
 
 * {
   box-sizing: border-box;
@@ -34,7 +36,7 @@ body {
 }
 
 .container {
-  max-width: 1220px;
+  max-width: 1240px;
   margin: 0 auto;
   padding: 0 20px;
 }
@@ -47,7 +49,7 @@ body {
   padding: 24px 16px;
   background:
     radial-gradient(circle at 12% 10%, rgba(198, 0, 43, 0.12) 0%, transparent 42%),
-    radial-gradient(circle at 88% 85%, rgba(37, 99, 235, 0.09) 0%, transparent 45%),
+    radial-gradient(circle at 88% 85%, rgba(20, 184, 166, 0.12) 0%, transparent 45%),
     #f1f5f9;
 }
 
@@ -186,17 +188,16 @@ body {
   background: rgba(255, 255, 255, 0.96);
   backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--border);
-  box-shadow: 0 1px 6px rgba(15, 23, 42, 0.03);
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
 }
 
 .nav-content {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  min-height: 70px;
-  gap: 12px;
-  flex-wrap: wrap;
-  padding: 8px 0;
+  min-height: 76px;
+  gap: 7px;
+  padding: 10px 0;
 }
 
 .brand {
@@ -204,32 +205,24 @@ body {
   align-items: center;
   gap: 10px;
   min-width: 0;
-}
-
-.brand-badge {
-  width: 40px;
-  height: 40px;
-  border-radius: 12px;
-  background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
-  color: #fff;
-  display: grid;
-  place-items: center;
-  font-size: 20px;
   flex-shrink: 0;
-  box-shadow: 0 4px 12px rgba(198, 0, 43, 0.22);
 }
 
-.brand h1 {
-  font-size: 17px;
+.brand-text h1 {
+  font-size: 16px;
   font-weight: 800;
   line-height: 1.15;
   letter-spacing: -0.01em;
+  white-space: nowrap;
 }
 
-.brand span {
+.brand-sub {
+  display: inline-flex;
+  align-items: center;
   font-size: 11px;
   color: var(--muted);
   font-weight: 600;
+  white-space: nowrap;
 }
 
 .sync-badge {
@@ -248,45 +241,126 @@ body {
   color: #15803d;
 }
 
-.nav-links {
+/* Style #6: Floating Button Navigation Capsule */
+.nav-links.floating-nav {
   display: flex;
-  gap: 6px;
-  align-items: center;
-  flex-wrap: wrap;
-}
-
-.nav-tab {
-  border: 1px solid transparent;
-  background: transparent;
-  color: var(--muted);
-  font-weight: 700;
-  font-size: 13px;
-  display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  padding: 8px 14px;
-  border-radius: 10px;
+  gap: 2px;
+  flex-wrap: wrap;
+  background: var(--nav-pill-bg);
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(254, 205, 211, 0.28);
+  box-shadow: 0 8px 24px rgba(127, 7, 31, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  overflow: visible;
+}
+
+.floating-nav .nav-tab {
+  position: relative;
+  border: none;
+  background: transparent;
+  color: #fecdd3;
+  font-weight: 700;
+  font-size: 11.5px;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 4px 12px;
+  border-radius: 999px;
   cursor: pointer;
-  transition: all 0.18s ease;
+  transition: color 0.22s ease;
+  white-space: nowrap;
 }
 
-.nav-tab:hover {
-  background: var(--primary-soft);
-  color: var(--primary);
+.floating-nav .nav-icon-float {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 17px;
+  color: #ffe4e6;
+  background: transparent;
+  border: 1.5px solid transparent;
+  transform: translateY(0) scale(1);
+  transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1),
+              background-color 0.22s ease,
+              color 0.22s ease,
+              border-color 0.22s ease,
+              box-shadow 0.22s ease;
 }
 
-.nav-tab.active {
-  background: var(--primary);
-  color: #fff;
-  box-shadow: 0 4px 10px rgba(198, 0, 43, 0.2);
+.floating-nav .nav-label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  transition: color 0.2s ease;
+}
+
+.floating-nav .nav-tab:hover {
+  color: #ffffff;
+}
+
+.floating-nav .nav-tab:hover .nav-icon-float {
+  transform: translateY(-9px) scale(1.06);
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+  border-color: rgba(255, 228, 230, 0.55);
+  box-shadow: 0 8px 18px rgba(190, 18, 60, 0.35);
+}
+
+.floating-nav .nav-tab.active {
+  color: #ffffff;
+}
+
+.floating-nav .nav-tab.active .nav-icon-float {
+  transform: translateY(-12px) scale(1.08);
+  background: #ffffff;
+  color: var(--float-accent);
+  border-color: #ffe4e6;
+  box-shadow: 0 10px 22px var(--float-glow), 0 0 0 3px rgba(255, 255, 255, 0.22);
+}
+
+.floating-nav .nav-tab.active .nav-label {
+  color: #ffffff;
+}
+
+.floating-nav .nav-tab:hover {
+  color: #5eead4;
+}
+
+.floating-nav .nav-tab.active .nav-icon-float {
+  transform: translateY(-12px) scale(1.08);
+  background: var(--float-accent);
+  color: #ffffff;
+  border-color: #fda4af;
+  box-shadow: 0 10px 22px var(--float-glow), 0 0 0 3px rgba(225, 29, 72, 0.28);
+}
+
+.floating-nav .nav-tab.active {
+  color: #ffffff;
+}
+
+.floating-nav .nav-tab.active .nav-icon-float {
+  transform: translateY(-12px) scale(1.08);
+  background: var(--float-accent);
+  color: #042022;
+  border-color: #99f6e4;
+  box-shadow: 0 10px 22px var(--float-glow), 0 0 0 3px rgba(20, 184, 166, 0.22);
+}
+
+.floating-nav .nav-tab.active .nav-label {
+  color: #5eead4;
 }
 
 .nav-actions {
   display: flex;
   align-items: center;
   gap: 8px;
-  flex-wrap: wrap;
+  flex-shrink: 0;
 }
 
 .user-chip {
@@ -302,6 +376,7 @@ body {
   font-size: 13px;
   color: var(--text);
   transition: all 0.18s ease;
+  max-width: 190px;
 }
 
 .user-chip:hover {
@@ -315,6 +390,16 @@ body {
   border-radius: 50%;
   object-fit: cover;
   flex-shrink: 0;
+}
+
+.user-chip span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.btn-logout {
+  padding: 8px 12px;
 }
 
 /* Buttons */
@@ -489,6 +574,11 @@ body {
   letter-spacing: -0.01em;
 }
 
+.section-title h3 {
+  font-size: 18px;
+  font-weight: 800;
+}
+
 .section-title p {
   color: var(--muted);
   font-size: 13px;
@@ -558,6 +648,130 @@ body {
   gap: 6px;
 }
 
+.school-select-picker-wrap {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+  width: 100%;
+}
+
+.school-select-picker-wrap select {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.btn-picker-trigger {
+  flex: 0 0 auto;
+  padding: 0 12px;
+}
+
+/* Pop-up Pencarian Sekolah */
+.school-picker-results {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 300px;
+  overflow-y: auto;
+}
+
+.school-picker-item {
+  width: 100%;
+  text-align: left;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  padding: 10px 12px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  color: var(--text);
+  transition: all 0.16s ease;
+}
+
+.school-picker-item:hover {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+
+.school-picker-item strong {
+  display: block;
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+.school-picker-item small {
+  display: block;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+/* Bagian Riwayat Sekolah Kamu */
+.my-school-history-section {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 20px 22px;
+  box-shadow: var(--shadow-sm);
+}
+
+.school-history-btn-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 10px;
+}
+
+.school-history-trigger-btn {
+  width: 100%;
+  text-align: left;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px 14px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  color: var(--text);
+  transition: all 0.18s ease;
+}
+
+.school-history-trigger-btn:hover {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  transform: translateY(-1px);
+}
+
+.trigger-main {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.trigger-main strong {
+  font-size: 13.5px;
+  font-weight: 800;
+}
+
+.trigger-badge {
+  background: #ffe4e6;
+  color: var(--primary);
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 99px;
+  flex-shrink: 0;
+}
+
+.trigger-sub {
+  font-size: 11.5px;
+  color: var(--muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
 .school-assistants-box {
   width: 100%;
   max-width: 100%;
@@ -586,6 +800,92 @@ body {
 
 .asst-row-card:last-child {
   margin-bottom: 0;
+}
+
+/* Riwayat Mini-Bar Tahunan per Sekolah */
+.school-history-empty {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.history-bars-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+  gap: 10px;
+}
+
+.history-year-item {
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.history-year-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+}
+
+.history-total-pill {
+  background: #e2e8f0;
+  color: #0f172a;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: 99px;
+}
+
+.history-mini-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.mini-bar-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: #334155;
+}
+
+.mini-bar-label {
+  min-width: 74px;
+  font-weight: 600;
+}
+
+.mini-bar-track {
+  flex: 1;
+  height: 6px;
+  background: #e2e8f0;
+  border-radius: 99px;
+  overflow: hidden;
+}
+
+.mini-bar-fill {
+  height: 100%;
+  border-radius: 99px;
+}
+
+.mini-bar-fill.male {
+  background: #2563eb;
+}
+
+.mini-bar-fill.female {
+  background: #db2777;
+}
+
+.history-fasil-note {
+  font-size: 10.5px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* Map & District Panel */
@@ -927,10 +1227,25 @@ body {
 
 .logo {
   object-fit: contain;
-  width: 100px;
+  width: 72px;
+  max-height: 44px;
 }
 
-/* Tablet & HP: Tidak Keluar Layar & Navigasi Tanpa Geser Horizontal */
+/* Tablet & HP */
+@media (max-width: 1080px) {
+  .nav-content {
+    flex-wrap: wrap;
+  }
+
+  .nav-links.floating-nav {
+    order: 3;
+    width: 100%;
+    border-radius: 20px;
+    padding: 8px 10px;
+    justify-content: space-around;
+  }
+}
+
 @media (max-width: 860px) {
   .map-layout {
     grid-template-columns: 1fr;
@@ -960,12 +1275,37 @@ body {
     gap: 10px;
   }
 
-  .brand h1 {
-    font-size: 15.5px;
+  .brand-text h1 {
+    font-size: 14.5px;
+    white-space: normal;
   }
 
-  /* Navigasi & pill wilayah turun rapi (wrap) tanpa geser */
-  .nav-links,
+  .nav-links.floating-nav {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+    border-radius: 16px;
+    padding: 8px;
+  }
+
+  .floating-nav .nav-tab {
+    width: 100%;
+    min-width: 0;
+    padding: 4px 6px;
+  }
+
+  .floating-nav .nav-icon-float {
+    width: 30px;
+    height: 30px;
+    font-size: 15px;
+  }
+
+  .floating-nav .nav-tab:hover .nav-icon-float,
+  .floating-nav .nav-tab.active .nav-icon-float {
+    transform: translateY(-6px) scale(1.05);
+  }
+
   .menu-list,
   #msDistrictNav,
   #districtPills {
@@ -974,10 +1314,10 @@ body {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 7px;
     overflow: visible;
-    padding-bottom: 0;
+    padding: 6px;
+    border-radius: 12px;
   }
 
-  .nav-tab,
   .menu-item,
   .district-pill {
     width: 100%;
@@ -997,13 +1337,8 @@ body {
   .user-chip {
     flex: 1 1 auto;
     min-width: 0;
+    max-width: none;
     justify-content: flex-start;
-  }
-
-  .user-chip span {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   .hero-compact {
@@ -1053,13 +1388,13 @@ body {
 
   .school-editor-card,
   .school-block,
+  .my-school-history-section,
   .modal-card,
   .gate-card {
     padding: 14px;
     border-radius: 14px;
   }
 
-  /* Pengisian data sekolah & asisten otomatis 1 kolom pas layar HP */
   .form-row,
   .school-block .form-row,
   .asst-row-card .form-row,
@@ -1086,6 +1421,11 @@ body {
     max-width: 100%;
   }
 
+  .school-history-btn-grid,
+  .history-bars-strip {
+    grid-template-columns: 1fr;
+  }
+
   .map-box,
   .school-panel {
     height: 310px;
@@ -1095,5 +1435,129 @@ body {
 @media (max-width: 420px) {
   .stats-grid {
     grid-template-columns: 1fr;
+  }
+}
+
+/* Animasi Pembuka Aplikasi (Splash Screen) */
+.app-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 999999;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle at 50% 35%, #9f0725 0%, #560314 75%, #2b0109 100%);
+  color: #ffffff;
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+              transform 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+              visibility 0.45s ease;
+}
+
+.app-splash.is-hidden {
+  opacity: 0;
+  transform: scale(1.04);
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.splash-pulse-ring {
+  position: absolute;
+  width: 170px;
+  height: 170px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.25);
+  animation: splashPulse 1.8s ease-out infinite;
+}
+
+.splash-content {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 24px;
+  animation: splashEnter 0.65s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+.splash-logo-wrap {
+  width: 96px;
+  height: 96px;
+  border-radius: 26px;
+  background: #ffffff;
+  display: grid;
+  place-items: center;
+  padding: 10px;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35), 0 0 0 6px rgba(255, 255, 255, 0.14);
+  margin-bottom: 16px;
+}
+
+.splash-logo {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: 16px;
+}
+
+.splash-title {
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.splash-sub {
+  font-size: 12.5px;
+  color: #fecdd3;
+  font-weight: 600;
+  margin-top: 4px;
+}
+
+.splash-loader-bar {
+  width: 150px;
+  height: 4px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.2);
+  overflow: hidden;
+  margin-top: 18px;
+}
+
+.splash-loader-fill {
+  display: block;
+  width: 55%;
+  height: 100%;
+  border-radius: 99px;
+  background: #ffffff;
+  animation: splashBarSlide 1.1s ease-in-out infinite alternate;
+}
+
+@keyframes splashEnter {
+  0% {
+    opacity: 0;
+    transform: translateY(18px) scale(0.86);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes splashPulse {
+  0% {
+    transform: scale(0.85);
+    opacity: 0.7;
+  }
+  100% {
+    transform: scale(1.65);
+    opacity: 0;
+  }
+}
+
+@keyframes splashBarSlide {
+  0% {
+    transform: translateX(-20%);
+  }
+  100% {
+    transform: translateX(100%);
   }
 }

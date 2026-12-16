@@ -1,9 +1,9 @@
 const APP_CONFIG = {
-  // Tempel URL Web App Google Apps Script (berakhiran /exec) di sini:
-  GAS_URL: "https://script.google.com/macros/s/AKfycbyCwY7jF9r_ItZqRAYm5V89otOW3fv5UmZjCxMBxP2C7l9-Fp0Gmz5ih9YzyBPYd3s4/exec",
-  // Kredensial login admin (ubah sesuai kebutuhan)
+  GAS_URL: "https://script.google.com/macros/s/AKfycbzVj8c9ebmehUtehu0NqomFSPC7TcyUmzStji4RF0w_SFAIL0KN-KFou0sk9obMZCZ8/exec",
   ADMIN_USER: "admin_pmi",
   ADMIN_PASS: "pontianak2026",
   STORAGE_KEY: "siamo_fasil_ptk_db_v2",
-  SESSION_KEY: "siamo_fasil_admin_session"
+  SESSION_KEY: "siamo_fasil_admin_session",
+  ADMIN_SESSION_KEY: "siamo_fasil_admin_session",
+  FASIL_SESSION_KEY: "siamo_fasil_ptk_session"
 };

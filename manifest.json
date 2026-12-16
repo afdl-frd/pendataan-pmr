@@ -1,0 +1,26 @@
+{
+  "name": "Pendataan Fasilitator PMR - PMI Kota Pontianak",
+  "short_name": "SIP-PMR Pontianak",
+  "description": "aplikasi pendataan fasilitator, sekolah binaan, peta wilayah PMR Kota Pontianak, dan modul PMR Palang Merah Indonesia Kota Pontianak.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#f4f6f9",
+  "theme_color": "#c6002b",
+  "lang": "id",
+  "icons": [
+    {
+      "src": "asssets/ico.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "asssets/ico.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

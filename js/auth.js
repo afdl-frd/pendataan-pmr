@@ -1,12 +1,26 @@
-function requireAdminAuth() {
-  const session = localStorage.getItem(APP_CONFIG.SESSION_KEY);
-  if (!session) {
-    window.location.href = "login.html";
+function getAdminSession() {
+  const key = APP_CONFIG.ADMIN_SESSION_KEY || APP_CONFIG.SESSION_KEY;
+  const raw = localStorage.getItem(key);
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw);
+  } catch (e) {
+    return null;
   }
 }
 
+function requireAdminAuth() {
+  const session = getAdminSession();
+  if (!session) {
+    window.location.href = "login.html";
+    return null;
+  }
+  return session;
+}
+
 function logoutAdmin() {
-  localStorage.removeItem(APP_CONFIG.SESSION_KEY);
+  const key = APP_CONFIG.ADMIN_SESSION_KEY || APP_CONFIG.SESSION_KEY;
+  localStorage.removeItem(key);
   window.location.href = "login.html";
 }
 
@@ -21,12 +35,14 @@ document.addEventListener("DOMContentLoaded", () => {
     const alertBox = document.getElementById("loginAlert");
 
     if (user === APP_CONFIG.ADMIN_USER && pass === APP_CONFIG.ADMIN_PASS) {
-      localStorage.setItem(APP_CONFIG.SESSION_KEY, JSON.stringify({
+      const key = APP_CONFIG.ADMIN_SESSION_KEY || APP_CONFIG.SESSION_KEY;
+      localStorage.setItem(key, JSON.stringify({
+        username: user,
         user,
         loginAt: new Date().toISOString()
       }));
       window.location.href = "admin.html";
-    } else {
+    } else if (alertBox) {
       alertBox.textContent = "Username atau kata sandi tidak sesuai.";
       alertBox.style.display = "block";
     }

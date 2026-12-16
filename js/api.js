@@ -8,13 +8,18 @@ const ApiService = {
         console.warn("Gagal parse localStorage, menggunakan data awal.");
       }
     }
-    const fresh = this.normalizeDB(INITIAL_DB);
+    const baseInitial = typeof INITIAL_DB !== "undefined" ? INITIAL_DB : { facilitators: [], books: [], masterSchools: [] };
+    const fresh = this.normalizeDB(baseInitial);
     localStorage.setItem(APP_CONFIG.STORAGE_KEY, JSON.stringify(fresh));
     return fresh;
   },
 
   setLocalDB(dbObj) {
     localStorage.setItem(APP_CONFIG.STORAGE_KEY, JSON.stringify(dbObj));
+  },
+
+  saveLocalDB(dbObj) {
+    this.setLocalDB(dbObj);
   },
 
   getDistrictById(districtId) {
@@ -25,7 +30,8 @@ const ApiService = {
       id: "pontianak-kota",
       name: "Pontianak Kota",
       lat: -0.0263,
-      lng: 109.3250
+      lng: 109.3250,
+      color: "#e11d48"
     };
   },
 
@@ -69,21 +75,34 @@ const ApiService = {
     const fallback = this.computeSchoolCoords(distId, idx);
     const hasLat = ms?.lat !== undefined && ms?.lat !== null && ms?.lat !== "" && !Number.isNaN(Number(ms.lat));
     const hasLng = ms?.lng !== undefined && ms?.lng !== null && ms?.lng !== "" && !Number.isNaN(Number(ms.lng));
+    const addr = String(ms?.address || ms?.schoolAddress || "").trim();
 
     return {
       id: String(ms?.id || ("SCH-" + Date.now().toString().slice(-5) + "-" + idx)),
       districtId: distId,
       districtName: String(ms?.districtName || distObj.name || "Pontianak Kota"),
       schoolName: String(ms?.schoolName || "").trim(),
-      address: String(ms?.address || "").trim(),
+      address: addr,
+      schoolAddress: addr,
       lat: hasLat ? Number(Number(ms.lat).toFixed(6)) : fallback.lat,
       lng: hasLng ? Number(Number(ms.lng).toFixed(6)) : fallback.lng
     };
   },
 
-  normalizeFacilitator(f) {
-    let schools = Array.isArray(f.managedSchools) ? f.managedSchools : [];
-    if ((!schools || schools.length === 0) && typeof f.managedSchoolsJson === "string") {
+  normalizeYearConfig(cfg) {
+    const fallbackYear = new Date().getFullYear();
+    const activeYear = Number(cfg?.activeYear || cfg?.openedYear || cfg?.lockedYear || fallbackYear);
+    return {
+      activeYear,
+      openedYear: activeYear,
+      lockedYear: activeYear,
+      status: cfg?.status === "closed" ? "closed" : "open"
+    };
+  },
+
+  normalizeFacilitator(f, lockedYearDefault = null) {
+    let schools = Array.isArray(f?.managedSchools) ? f.managedSchools : [];
+    if ((!schools || schools.length === 0) && typeof f?.managedSchoolsJson === "string") {
       try {
         schools = JSON.parse(f.managedSchoolsJson || "[]");
       } catch (e) {
@@ -91,71 +110,93 @@ const ApiService = {
       }
     }
 
-    const lockedYear = new Date().getFullYear();
+    const activeYear = Number(lockedYearDefault || new Date().getFullYear());
     const normalizedSchools = schools.map((s, idx) => {
-      const schoolName = String(s.schoolName || "").trim();
-      const distId = String(s.districtId || "pontianak-kota");
+      const schoolName = String(s?.schoolName || "").trim();
+      const distId = String(s?.districtId || "pontianak-kota");
       const distObj = this.getDistrictById(distId);
       const fallbackCoords = this.computeSchoolCoords(distId, idx);
 
-      const hasValidLat = s.lat !== undefined && s.lat !== null && s.lat !== "" && !Number.isNaN(Number(s.lat));
-      const hasValidLng = s.lng !== undefined && s.lng !== null && s.lng !== "" && !Number.isNaN(Number(s.lng));
+      const hasValidLat = s?.lat !== undefined && s?.lat !== null && s?.lat !== "" && !Number.isNaN(Number(s.lat));
+      const hasValidLng = s?.lng !== undefined && s?.lng !== null && s?.lng !== "" && !Number.isNaN(Number(s.lng));
 
       const lat = hasValidLat ? Number(Number(s.lat).toFixed(6)) : fallbackCoords.lat;
       const lng = hasValidLng ? Number(Number(s.lng).toFixed(6)) : fallbackCoords.lng;
-      const mapsUrl = String(s.mapsUrl || `https://www.google.com/maps?q=${lat},${lng}`).trim();
-      const socialUrl = String(s.schoolSocialUrl || "").trim();
+      const mapsUrl = String(s?.mapsUrl || `https://www.google.com/maps?q=${lat},${lng}`).trim();
+      const socialUrl = String(s?.schoolSocialUrl || "").trim();
+      const addr = String(s?.schoolAddress || s?.address || "").trim();
+      const leaderName = String(s?.leaderName || s?.chairmanName || s?.ketuaName || "").trim().toUpperCase();
 
-      const assistants = Array.isArray(s.assistants)
+      const assistants = Array.isArray(s?.assistants)
         ? s.assistants.map(a => this.normalizeAssistant(a))
         : [];
 
+      const male = Number(s?.maleMembers || 0);
+      const female = Number(s?.femaleMembers || 0);
+      const yearVal = Number(s?.dataYear || activeYear);
+
+      let history = Array.isArray(s?.history) ? s.history.slice() : [];
+      const hasCurrentYear = history.some(h => Number(h.year) === yearVal);
+      if (!hasCurrentYear && schoolName) {
+        history.push({
+          year: yearVal,
+          maleMembers: male,
+          femaleMembers: female,
+          facilitatorName: String(f?.name || "")
+        });
+      }
+
       return {
         districtId: distId,
-        districtName: String(s.districtName || distObj.name || "Pontianak Kota"),
+        districtName: String(s?.districtName || distObj.name || "Pontianak Kota"),
         schoolName,
-        schoolAddress: String(s.schoolAddress || "").trim(),
-        schoolEmail: String(s.schoolEmail || "").trim(),
+        address: addr,
+        schoolAddress: addr,
+        schoolEmail: String(s?.schoolEmail || "").trim(),
         schoolSocialUrl: socialUrl,
-        advisorName: String(s.advisorName || "").trim(),
-        advisorPhone: String(s.advisorPhone || "").trim(),
+        leaderName,
+        advisorName: String(s?.advisorName || "").trim(),
+        advisorPhone: String(s?.advisorPhone || "").trim(),
         mapsUrl,
         lat,
         lng,
-        maleMembers: Number(s.maleMembers || 0),
-        femaleMembers: Number(s.femaleMembers || 0),
-        dataYear: Number(s.dataYear || lockedYear),
-        assistantCount: Number(s.assistantCount || assistants.length || 0),
-        assistants
+        maleMembers: male,
+        femaleMembers: female,
+        dataYear: yearVal,
+        assistantCount: Number(s?.assistantCount || assistants.length || 0),
+        assistants,
+        history
       };
     });
 
-    const roleType = String(f.roleType || (f.pmiRole && !["TSR", "KSR"].includes(f.pmiRole) ? "Dan Lain-Lain" : (f.pmiRole || "TSR")));
-    const customRole = String(f.customRole || (roleType === "Dan Lain-Lain" ? (f.pmiRole || "") : ""));
+    const roleType = String(f?.roleType || (f?.pmiRole && !["TSR", "KSR"].includes(f.pmiRole) ? "Dan Lain-Lain" : (f?.pmiRole || "TSR")));
+    const customRole = String(f?.customRole || (roleType === "Dan Lain-Lain" ? (f?.pmiRole || "") : ""));
     const pmiRole = this.resolvePmiRole(roleType, customRole);
 
     return {
-      id: String(f.id || ""),
-      name: String(f.name || ""),
-      email: String(f.email || ""),
-      password: String(f.password || ""),
-      gender: String(f.gender || "L"),
-      phone: String(f.phone || ""),
+      id: String(f?.id || ""),
+      name: String(f?.name || ""),
+      email: String(f?.email || ""),
+      password: String(f?.password || ""),
+      gender: String(f?.gender || "L"),
+      phone: String(f?.phone || ""),
       roleType,
       customRole,
       pmiRole,
       photo: String(
-        f.photo ||
-        `https://ui-avatars.com/api/?name=${encodeURIComponent(f.name || "Fasil")}&background=e11d48&color=fff&size=200`
+        f?.photo ||
+        `https://ui-avatars.com/api/?name=${encodeURIComponent(f?.name || "Fasil")}&background=e11d48&color=fff&size=200`
       ),
-      status: String(f.status || "pending"),
+      status: String(f?.status || "pending"),
       managedSchools: normalizedSchools
     };
   },
 
   normalizeDB(rawData) {
+    const yearConfig = this.normalizeYearConfig(rawData?.yearConfig || rawData?.settings?.yearConfig);
+
     const facilitators = Array.isArray(rawData?.facilitators)
-      ? rawData.facilitators.map(f => this.normalizeFacilitator(f))
+      ? rawData.facilitators.map(f => this.normalizeFacilitator(f, yearConfig.activeYear))
       : [];
 
     const books = Array.isArray(rawData?.books)
@@ -172,7 +213,13 @@ const ApiService = {
       ? rawData.masterSchools.map((ms, idx) => this.normalizeMasterSchool(ms, idx))
       : [];
 
-    return { facilitators, books, masterSchools };
+    return {
+      facilitators,
+      books,
+      masterSchools,
+      yearConfig,
+      settings: { yearConfig }
+    };
   },
 
   async fetchDatabase() {
@@ -187,16 +234,60 @@ const ApiService = {
         cache: "no-store"
       });
       const result = await response.json();
-      if (result && result.ok && result.data) {
-        const normalized = this.normalizeDB(result.data);
+      const cloudPayload = result?.db || result?.data || null;
+
+      if (result && result.ok && cloudPayload) {
+        const normalized = this.normalizeDB(cloudPayload);
         this.setLocalDB(normalized);
         return { db: normalized, mode: "cloud" };
       }
-      throw new Error(result.error || "Respons GAS tidak valid");
+      throw new Error(result?.error || "Respons GAS tidak valid");
     } catch (err) {
-      console.error("Fallback ke cache lokal:", err);
+      console.error("Gagal ambil data cloud, pakai cache lokal:", err);
       return { db: localData, mode: "offline-fallback" };
     }
+  },
+
+  async postAction(payload, currentDb) {
+    if (!APP_CONFIG.GAS_URL || !APP_CONFIG.GAS_URL.trim()) {
+      return { ok: true, mode: "local", db: currentDb };
+    }
+
+    try {
+      const res = await fetch(APP_CONFIG.GAS_URL.trim(), {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify(payload)
+      });
+      const json = await res.json();
+      if (json && json.ok) {
+        const nextDb = json.db ? this.normalizeDB(json.db) : this.normalizeDB(currentDb);
+        this.setLocalDB(nextDb);
+        return {
+          ok: true,
+          mode: "cloud",
+          db: nextDb,
+          facilitator: json.facilitator ? this.normalizeFacilitator(json.facilitator, nextDb.yearConfig.activeYear) : null,
+          yearConfig: json.yearConfig || nextDb.yearConfig
+        };
+      }
+      throw new Error(json?.error || "Aksi gagal di server");
+    } catch (err) {
+      console.error("Gagal kirim ke GAS:", err);
+      return { ok: false, mode: "offline-fallback", db: currentDb, error: err.message };
+    }
+  },
+
+  async saveYearConfig(yearCfg, currentDb) {
+    const normCfg = this.normalizeYearConfig(yearCfg);
+    currentDb.yearConfig = normCfg;
+    currentDb.settings = Object.assign({}, currentDb.settings || {}, { yearConfig: normCfg });
+    this.setLocalDB(currentDb);
+
+    return await this.postAction({
+      action: "saveYearConfig",
+      yearConfig: normCfg
+    }, currentDb);
   },
 
   async saveMasterSchool(schoolObj, currentDb) {
@@ -204,89 +295,58 @@ const ApiService = {
     if (!Array.isArray(currentDb.masterSchools)) currentDb.masterSchools = [];
 
     const idx = currentDb.masterSchools.findIndex(s => s.id === normalized.id);
-    if (idx !== -1) {
-      currentDb.masterSchools[idx] = normalized;
-    } else {
-      currentDb.masterSchools.push(normalized);
-    }
+    if (idx !== -1) currentDb.masterSchools[idx] = normalized;
+    else currentDb.masterSchools.push(normalized);
     this.setLocalDB(currentDb);
 
-    if (!APP_CONFIG.GAS_URL || !APP_CONFIG.GAS_URL.trim()) {
-      return { ok: true, mode: "local", school: normalized };
-    }
-
-    try {
-      const res = await fetch(APP_CONFIG.GAS_URL.trim(), {
-        method: "POST",
-        headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify({
-          action: "saveMasterSchool",
-          school: normalized
-        })
-      });
-      const json = await res.json();
-      return { ok: Boolean(json.ok), mode: "cloud", school: normalized };
-    } catch (err) {
-      return { ok: false, mode: "offline-fallback", school: normalized, error: err.message };
-    }
+    return await this.postAction({
+      action: "saveMasterSchool",
+      masterSchool: normalized
+    }, currentDb);
   },
 
   async deleteMasterSchool(schoolId, currentDb) {
     currentDb.masterSchools = (currentDb.masterSchools || []).filter(s => s.id !== schoolId);
     this.setLocalDB(currentDb);
 
-    if (!APP_CONFIG.GAS_URL || !APP_CONFIG.GAS_URL.trim()) {
-      return { ok: true, mode: "local" };
-    }
-
-    try {
-      const res = await fetch(APP_CONFIG.GAS_URL.trim(), {
-        method: "POST",
-        headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify({
-          action: "deleteMasterSchool",
-          id: schoolId
-        })
-      });
-      const json = await res.json();
-      return { ok: Boolean(json.ok), mode: "cloud" };
-    } catch (err) {
-      return { ok: false, mode: "offline-fallback", error: err.message };
-    }
+    return await this.postAction({
+      action: "deleteMasterSchool",
+      id: schoolId
+    }, currentDb);
   },
 
   async saveFacilitator(fasilObj, currentDb, isNew = false) {
-    const normalized = this.normalizeFacilitator(fasilObj);
+    const activeYear = currentDb?.yearConfig?.activeYear || new Date().getFullYear();
+    const normalized = this.normalizeFacilitator(fasilObj, activeYear);
+    if (!Array.isArray(currentDb.facilitators)) currentDb.facilitators = [];
+
     const idx = currentDb.facilitators.findIndex(f => f.id === normalized.id);
-    if (idx !== -1) {
-      currentDb.facilitators[idx] = normalized;
-    } else {
-      currentDb.facilitators.push(normalized);
-    }
+    if (idx !== -1) currentDb.facilitators[idx] = normalized;
+    else currentDb.facilitators.push(normalized);
     this.setLocalDB(currentDb);
 
-    if (!APP_CONFIG.GAS_URL || !APP_CONFIG.GAS_URL.trim()) {
-      return { ok: true, mode: "local", facilitator: normalized };
-    }
+    const payloadFasil = {
+      ...normalized,
+      managedSchoolsJson: JSON.stringify(normalized.managedSchools)
+    };
 
-    try {
-      const payloadFasil = {
-        ...normalized,
-        managedSchoolsJson: JSON.stringify(normalized.managedSchools)
-      };
-      const res = await fetch(APP_CONFIG.GAS_URL.trim(), {
-        method: "POST",
-        headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify({
-          action: isNew ? "registerFacilitator" : "updateFacilitator",
-          facilitator: payloadFasil
-        })
-      });
-      const json = await res.json();
-      return { ok: Boolean(json.ok), mode: "cloud", facilitator: normalized };
-    } catch (err) {
-      return { ok: false, mode: "offline-fallback", facilitator: normalized, error: err.message };
-    }
+    const res = await this.postAction({
+      action: "saveFacilitator",
+      isNew: Boolean(isNew),
+      facilitator: payloadFasil
+    }, currentDb);
+
+    return Object.assign({}, res, { facilitator: res.facilitator || normalized });
+  },
+
+  async deleteFacilitator(fasilId, currentDb) {
+    currentDb.facilitators = (currentDb.facilitators || []).filter(f => f.id !== fasilId);
+    this.setLocalDB(currentDb);
+
+    return await this.postAction({
+      action: "deleteFacilitator",
+      id: fasilId
+    }, currentDb);
   },
 
   async saveBook(bookObj, currentDb) {
@@ -298,86 +358,29 @@ const ApiService = {
       url: String(bookObj.url || "#")
     };
 
+    if (!Array.isArray(currentDb.books)) currentDb.books = [];
     const idx = currentDb.books.findIndex(b => b.id === cleanBook.id);
-    if (idx !== -1) {
-      currentDb.books[idx] = cleanBook;
-    } else {
-      currentDb.books.push(cleanBook);
-    }
+    if (idx !== -1) currentDb.books[idx] = cleanBook;
+    else currentDb.books.push(cleanBook);
     this.setLocalDB(currentDb);
 
-    if (!APP_CONFIG.GAS_URL || !APP_CONFIG.GAS_URL.trim()) {
-      return { ok: true, mode: "local", book: cleanBook };
-    }
+    return await this.postAction({
+      action: "addBook",
+      book: cleanBook
+    }, currentDb);
+  },
 
-    try {
-      const res = await fetch(APP_CONFIG.GAS_URL.trim(), {
-        method: "POST",
-        headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify({
-          action: "saveBook",
-          book: cleanBook
-        })
-      });
-      const json = await res.json();
-      return { ok: Boolean(json.ok), mode: "cloud", book: cleanBook };
-    } catch (err) {
-      return { ok: false, mode: "offline-fallback", book: cleanBook, error: err.message };
-    }
+  async addBook(bookObj, currentDb) {
+    return await this.saveBook(bookObj, currentDb);
   },
 
   async deleteBook(bookId, currentDb) {
-    currentDb.books = currentDb.books.filter(b => b.id !== bookId);
+    currentDb.books = (currentDb.books || []).filter(b => b.id !== bookId);
     this.setLocalDB(currentDb);
 
-    if (!APP_CONFIG.GAS_URL || !APP_CONFIG.GAS_URL.trim()) {
-      return { ok: true, mode: "local" };
-    }
-
-    try {
-      const res = await fetch(APP_CONFIG.GAS_URL.trim(), {
-        method: "POST",
-        headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify({
-          action: "deleteBook",
-          id: bookId
-        })
-      });
-      const json = await res.json();
-      return { ok: Boolean(json.ok), mode: "cloud" };
-    } catch (err) {
-      return { ok: false, mode: "offline-fallback", error: err.message };
-    }
-  },
-
-  async syncAllToCloud(dbObj) {
-    const normalized = this.normalizeDB(dbObj);
-    this.setLocalDB(normalized);
-
-    if (!APP_CONFIG.GAS_URL || !APP_CONFIG.GAS_URL.trim()) {
-      return { ok: true, mode: "local" };
-    }
-
-    try {
-      const payloadDb = {
-        ...normalized,
-        facilitators: normalized.facilitators.map(f => ({
-          ...f,
-          managedSchoolsJson: JSON.stringify(f.managedSchools)
-        }))
-      };
-      const res = await fetch(APP_CONFIG.GAS_URL.trim(), {
-        method: "POST",
-        headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify({
-          action: "syncAll",
-          db: payloadDb
-        })
-      });
-      const json = await res.json();
-      return { ok: Boolean(json.ok), mode: "cloud" };
-    } catch (err) {
-      return { ok: false, mode: "offline-fallback", error: err.message };
-    }
+    return await this.postAction({
+      action: "deleteBook",
+      id: bookId
+    }, currentDb);
   }
 };

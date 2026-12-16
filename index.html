@@ -3,13 +3,48 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SIAMO Fasilitator PMR - PMI Kota Pontianak</title>
+  <title>SIP Fasilitator PMR - PMI Kota Pontianak</title>
+
+  <!-- Deskripsi & SEO Penelusuran -->
+  <meta name="description" content="Sistem informasi dan pendataan fasilitator PMR, sekolah binaan, sebaran peta wilayah Kota Pontianak, serta buku modul PMR di PMI Kota Pontianak." />
+  <meta name="keywords" content="SIAMO PMR, Fasilitator PMR, PMI Kota Pontianak, Palang Merah Remaja, Data Sekolah PMR, Peta PMR Pontianak" />
+  <meta name="author" content="PMI Kota Pontianak" />
+  <meta name="robots" content="index, follow" />
+  <meta name="theme-color" content="#c6002b" />
+
+  <!-- Open Graph (Tampilan saat dibagikan di WA / Sosmed) -->
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="SIAMO Fasilitator PMR - PMI Kota Pontianak" />
+  <meta property="og:description" content="Portal pendataan fasilitator, data sekolah PMR, peta wilayah Kota Pontianak, dan buku materi PMR." />
+  <meta property="og:image" content="asssets/icon-512.png" />
+
+  <!-- Ikon Web & Aplikasi (Favicon + Apple Touch Icon + PWA Manifest) -->
+  <link rel="icon" type="image/png" sizes="32x32" href="asssets/icon-192.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="asssets/icon-192.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="asssets/icon-192.png" />
+  <link rel="manifest" href="manifest.json" />
+
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link href="https://cdn.jsdelivr.net/npm/remixicon@4.2.0/fonts/remixicon.css" rel="stylesheet">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <link rel="stylesheet" href="css/style.css" />
 </head>
 <body>
+
+  <!-- ANIMASI PEMBUKA APLIKASI (SPLASH SCREEN) -->
+  <div id="appSplashScreen" class="app-splash" aria-hidden="true">
+    <div class="splash-pulse-ring"></div>
+    <div class="splash-content">
+      <div class="splash-logo-wrap">
+        <img src="asssets/logo.jpg" alt="Logo PMI Kota Pontianak" class="splash-logo" />
+      </div>
+      <div class="splash-title">FASILITATOR PMR</div>
+      <div class="splash-sub">PMI Kota Pontianak</div>
+      <div class="splash-loader-bar">
+        <span class="splash-loader-fill"></span>
+      </div>
+    </div>
+  </div>
 
   <!-- GERBANG LOGIN & BUAT AKUN -->
   <div id="authGateOverlay" class="gate-overlay">
@@ -20,9 +55,17 @@
           <h2>PENDATAAN FASILITATOR</h2>
           <p>PMI Kota Pontianak</p>
         </div>
-        <a href="login.html" class="gate-admin-link" title="Login Admin PMI">
-          <i class="ri-shield-keyhole-line"></i> Admin
-        </a>
+        <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin-left:auto;">
+          <button type="button" class="btn btn-outline" style="padding:6px 10px; font-size:12px;" onclick="openIssueReportModal()" title="Laporkan Masalah">
+            <i class="ri-feedback-line"></i> Lapor
+          </button>
+          <button type="button" class="btn btn-primary btn-install-app" style="padding:6px 10px; font-size:12px;" onclick="installPwaApp()" title="Unduh & Instal Aplikasi">
+            <i class="ri-download-2-line"></i> Instal
+          </button>
+          <a href="login.html" class="gate-admin-link" title="Login Admin PMI">
+            <i class="ri-shield-keyhole-line"></i> Admin
+          </a>
+        </div>
       </div>
 
       <div class="gate-tabs">
@@ -64,6 +107,54 @@
               <small style="display:block; color:var(--muted); font-size:11px; margin-top:4px;">Upload foto profil fasilitator</small>
             </div>
           </div>
+          <div id="avatarCropModal" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.65); z-index:99999; align-items:center; justify-content:center; padding:16px;">
+  <div style="background:#ffffff; border-radius:16px; max-width:420px; width:100%; padding:18px; border:1px solid #e2e8f0; box-shadow:0 20px 50px rgba(15,23,42,0.3);">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+      <h3 style="margin:0; font-size:16px;">Crop Foto Profil (1:1)</h3>
+      <button type="button" onclick="closeAvatarCropModal()" style="border:none; background:transparent; font-size:18px; cursor:pointer;">✕</button>
+    </div>
+
+    <!-- Area Crop 1:1 interaktif -->
+    <div id="cropStage" style="position:relative; width:280px; height:280px; margin:0 auto 12px; overflow:hidden; border-radius:12px; background:#0f172a; touch-action:none; user-select:none; cursor:grab;">
+      <img id="cropSourceImg" alt="Area Crop" style="position:absolute; top:0; left:0; transform-origin:top left; max-width:none; pointer-events:none;" />
+      <div style="position:absolute; inset:0; border:2px dashed rgba(255,255,255,0.85); border-radius:12px; pointer-events:none; box-shadow:inset 0 0 0 1px rgba(15,23,42,0.4);"></div>
+    </div>
+
+    <!-- Kontrol Zoom -->
+    <div style="display:flex; align-items:center; gap:10px; margin-bottom:14px; font-size:12.5px;">
+      <span>Zoom</span>
+      <input id="cropZoomRange" type="range" min="1" max="3" step="0.02" value="1" style="flex:1;" oninput="onCropZoomChange(this.value)" />
+      <span id="cropZoomLabel">100%</span>
+    </div>
+
+    <!-- Progres -->
+    <div id="cropProgressWrap" style="display:none; margin-bottom:12px;">
+      <div style="display:flex; justify-content:space-between; font-size:12px; color:#334155; margin-bottom:4px;">
+        <span id="cropProgressText">Memproses...</span>
+        <span id="cropProgressPct">0%</span>
+      </div>
+      <div style="width:100%; height:8px; background:#e2e8f0; border-radius:999px; overflow:hidden;">
+        <div id="cropProgressBar" style="width:0%; height:100%; background:#e11d48; transition:width 0.2s ease;"></div>
+      </div>
+    </div>
+
+    <div style="display:flex; justify-content:flex-end; gap:8px;">
+      <button type="button" class="btn btn-outline" onclick="closeAvatarCropModal()">Batal</button>
+      <button type="button" id="btnApplyCrop" class="btn btn-primary" onclick="applyCroppedAvatar()">Gunakan Foto</button>
+    </div>
+  </div>
+</div>
+
+<!-- Progress bar upload/simpan profil di form -->
+<div id="profileUploadProgressBox" style="display:none; margin:10px 0; padding:10px 12px; border-radius:10px; background:#f8fafc; border:1px solid #cbd5e1;">
+  <div style="display:flex; justify-content:space-between; font-size:12px; font-weight:700; color:#0f172a; margin-bottom:5px;">
+    <span id="profileUploadStatusText">Menyiapkan foto...</span>
+    <span id="profileUploadPercentText">0%</span>
+  </div>
+  <div style="width:100%; height:8px; background:#e2e8f0; border-radius:999px; overflow:hidden;">
+    <div id="profileUploadProgressFill" style="width:0%; height:100%; background:#e11d48; transition:width 0.25s ease;"></div>
+  </div>
+</div>
 
           <div class="form-group">
             <label for="regName">Nama Lengkap Fasilitator</label>
@@ -102,40 +193,53 @@
     </div>
   </div>
 
-  <!-- APLIKASI SATU NAVBAR & SATU HALAMAN BAGIAN AKTIF -->
+  <!-- APLIKASI PORTAL PUBLIK -->
   <div id="publicPortalApp" class="spa-shell" style="display:none;">
     <header class="navbar">
       <div class="container nav-content">
         <div class="brand">
           <img src="asssets/logo.jpg" alt="Logo_pmi" class="logo">
-          <div>
+          <div class="brand-text">
             <h1>PENDATAAN FASILITATOR</h1>
-            <span>PMI Pontianak <em id="syncBadge" class="sync-badge">Lokal</em></span>
+            <span class="brand-sub">PMI Pontianak <em id="syncBadge" class="sync-badge">Lokal</em></span>
           </div>
         </div>
 
-        <nav class="nav-links" id="navLinks">
+        <nav class="nav-links floating-nav" id="navLinks" aria-label="Navigasi Utama">
           <button type="button" class="nav-tab active" data-view="beranda" onclick="switchPortalView('beranda')">
-            <i class="ri-home-5-line"></i> Beranda
+            <span class="nav-icon-float"><i class="ri-home-5-line"></i></span>
+            <span class="nav-label">Beranda</span>
           </button>
           <button type="button" class="nav-tab" data-view="data-sekolah" onclick="switchPortalView('data-sekolah')">
-            <i class="ri-school-line"></i> Data Sekolah
+            <span class="nav-icon-float"><i class="ri-school-line"></i></span>
+            <span class="nav-label">Data Sekolah</span>
           </button>
           <button type="button" class="nav-tab" data-view="peta-wilayah" onclick="switchPortalView('peta-wilayah')">
-            <i class="ri-map-pin-2-line"></i> Peta Pontianak
+            <span class="nav-icon-float"><i class="ri-map-pin-2-line"></i></span>
+            <span class="nav-label">Peta Pontianak</span>
+          </button>
+          <button type="button" class="nav-tab" data-view="daftar-fasil" onclick="switchPortalView('daftar-fasil')">
+            <span class="nav-icon-float"><i class="ri-shield-user-line"></i></span>
+            <span class="nav-label">Data Fasil</span>
           </button>
           <button type="button" class="nav-tab" data-view="buku-pmr" onclick="switchPortalView('buku-pmr')">
-            <i class="ri-book-open-line"></i> Buku PMR
+            <span class="nav-icon-float"><i class="ri-book-open-line"></i></span>
+            <span class="nav-label">Buku PMR</span>
           </button>
         </nav>
 
         <div class="nav-actions">
+          <button type="button" id="btnInstallApp" class="btn btn-primary btn-install-app" onclick="installPwaApp()" title="Unduh & Instal Aplikasi">
+            <i class="ri-download-2-line"></i>
+            <span>Instal App</span>
+          </button>
           <button type="button" class="user-chip" onclick="openMyAccountModal()" title="Edit Profil Saya">
             <img id="navUserPhoto" src="" alt="Profil" />
             <span id="navUserName">Fasilitator</span>
           </button>
-          <button type="button" class="btn btn-outline" onclick="logoutFacilitator()" title="Keluar">
+          <button type="button" class="btn btn-outline btn-logout" onclick="logoutFacilitator()" title="Keluar">
             <i class="ri-logout-box-r-line"></i>
+            <span class="logout-label">Keluar</span>
           </button>
         </div>
       </div>
@@ -147,6 +251,7 @@
         <div class="container">
           <div class="hero-compact">
             <h2>Ringkasan Data PMR Kota Pontianak</h2>
+            <p id="berandaYearInfo">Tahun Pengisian Aktif: -</p>
           </div>
 
           <div class="stats-grid">
@@ -171,18 +276,26 @@
                 <p>Anggota Perempuan</p>
               </div>
             </div>
-            <div class="stats-grid" id="pmrLevelStatsGrid" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:14px; margin-top:14px;">
-              <div class="card stat-card">
-                <div style="font-size:12px; color:#64748b; font-weight:600;">PMR Madya</div>
-                <div id="statMadyaTotal" style="font-size:26px; font-weight:800; color:#2563eb; margin:4px 0;">0</div>
-                <div id="statMadyaGender" style="font-size:12px; color:#334155;">0 Laki-Laki • 0 Perempuan (0 Sekolah)</div>
-              </div>
+          </div>
 
-              <div class="card stat-card">
-                <div style="font-size:12px; color:#64748b; font-weight:600;">PMR Wira</div>
-                <div id="statWiraTotal" style="font-size:26px; font-weight:800; color:#ebe825; margin:4px 0;">0</div>
-                <div id="statWiraGender" style="font-size:12px; color:#334155;">0 Laki-Laki • 0 Perempuan (0 Sekolah)</div>
-              </div>
+          <div class="stats-grid" id="pmrLevelStatsGrid" style="margin-top:14px;">
+            <div class="card stat-card">
+              <div style="font-size:12px; color:#64748b; font-weight:600;">PMR Mula</div>
+              <div id="statSdTotal" style="font-size:26px; font-weight:800; color:#16a34a; margin:4px 0;">0</div>
+              <div id="statSdGender" style="font-size:12px; color:#334155;">0 Laki-Laki • 0 Perempuan (0 Sekolah)</div>
+            </div>
+
+            <div class="card stat-card">
+              <div style="font-size:12px; color:#64748b; font-weight:600;">PMR Madya</div>
+              <div id="statMadyaTotal" style="font-size:26px; font-weight:800; color:#2563eb; margin:4px 0;">0</div>
+              <div id="statMadyaGender" style="font-size:12px; color:#334155;">0 Laki-Laki • 0 Perempuan (0 Sekolah)</div>
+            </div>
+
+            <div class="card stat-card">
+              <div style="font-size:12px; color:#64748b; font-weight:600;">PMR Wira</div>
+              <div id="statWiraTotal" style="font-size:26px; font-weight:800; color:#d97706; margin:4px 0;">0</div>
+              <div id="statWiraGender" style="font-size:12px; color:#334155;">0 Laki-Laki • 0 Perempuan (0 Sekolah)</div>
+            </div>
           </div>
         </div>
       </section>
@@ -193,9 +306,11 @@
           <div class="section-title">
             <div>
               <h2><i class="ri-school-fill text-red"></i> Data Sekolah Binaan Saya</h2>
-              <p>Tentukan berapa sekolah yang dipegang, lalu isi kecamatan Pontianak, nama sekolah, email sekolah, jumlah anak (L/P), dan asisten fasil.</p>
+              <p>Tentukan berapa sekolah yang dipegang, lalu pilih sekolah, isi data anggota (L/P), dan asisten fasil.</p>
             </div>
           </div>
+
+          <div id="publicYearLockNotice" style="margin-bottom:14px; padding:11px 14px; background:#fff1f2; border:1px solid #fecdd3; border-radius:12px; font-size:13px; color:#9f1239; font-weight:700;"></div>
 
           <div class="school-editor-card">
             <form id="mySchoolsForm">
@@ -218,10 +333,22 @@
 
               <div style="margin-top: 20px; display: flex; justify-content: flex-end;">
                 <button type="submit" id="btnSaveSchools" class="btn btn-primary">
-                  <i class="ri-save-3-line"></i> Data tersimpan.
+                  <i class="ri-save-3-line"></i> Simpan Data Sekolah
                 </button>
               </div>
             </form>
+          </div>
+
+          <!-- BAGIAN RIWAYAT SEKOLAH KAMU DI PALING BAWAH -->
+          <div class="my-school-history-section" style="margin-top: 24px;">
+            <div class="section-title" style="margin-bottom: 12px;">
+              <div>
+                <h3><i class="ri-history-line text-red"></i> Riwayat Sekolah Kamu</h3>
+                <p>Tekan tombol sekolah untuk melihat riwayat anggota per tahun.</p>
+              </div>
+            </div>
+            <div id="mySchoolHistoryButtons" class="school-history-btn-grid"></div>
+            <div id="schoolHistoryPanel" style="display:none; margin-top:12px; background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; padding:14px;"></div>
           </div>
         </div>
       </section>
@@ -238,9 +365,20 @@
 
           <div class="district-pills" id="districtPills"></div>
 
+          <div id="mapAllSearchWrap" style="margin-bottom: 14px;">
+            <input
+              type="text"
+              id="searchMapSchoolAll"
+              class="search-input"
+              style="width: 100%; max-width: 440px;"
+              placeholder="Cari nama sekolah, kecamatan, atau pembina di Pontianak..."
+              oninput="handleMapAllSearchInput(this.value)"
+            />
+          </div>
+
           <div class="map-layout">
             <div class="map-box">
-              <div id="pontianakMap"></div>
+              <div id="pontianakMap" style="width:100%; height:380px; min-height:380px; border-radius:12px; z-index:1;"></div>
             </div>
 
             <div class="school-panel">
@@ -260,7 +398,6 @@
           <div class="section-title">
             <div>
               <h2><i class="ri-shield-user-fill text-red"></i> Data Fasilitator & Sekolah</h2>
-              <p>Data tersinkronisasi dengan Google Sheet.</p>
             </div>
             <input type="text" id="searchFasilPublic" class="search-input" placeholder="Cari nama fasil atau sekolah..." />
           </div>
@@ -285,10 +422,94 @@
     </main>
 
     <footer class="footer">
-      <div class="container">
-        <p>© 2026 <strong>PMI Kota Pontianak</strong></p>
+      <div class="container" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+        <p style="margin:0;">© 2026 <strong>PMI Kota Pontianak</strong></p>
+        <button type="button" class="btn btn-outline" style="padding:5px 11px; font-size:12px;" onclick="openIssueReportModal()">
+          <i class="ri-error-warning-line"></i> Laporkan Masalah
+        </button>
       </div>
     </footer>
+  </div>
+
+  <!-- MODAL POP-UP LAPORAN MASALAH -->
+  <div class="modal-backdrop" id="issueReportModal">
+    <div class="modal-card" style="max-width:520px;">
+      <button type="button" class="modal-close" onclick="closeModal('issueReportModal')"><i class="ri-close-line"></i></button>
+      <h3><i class="ri-feedback-line text-red"></i> Laporkan Masalah</h3>
+      <p class="modal-sub">Sampaikan kendala teknis, kesalahan data sekolah, atau saran perbaikan. Laporan langsung tersimpan ke Google Sheets Admin.</p>
+
+      <form id="issueReportForm" class="form-stack" style="margin-top:14px;" onsubmit="submitIssueReportForm(event)">
+        <div class="form-row">
+          <div class="form-group">
+            <label for="reportReporterName">Nama Pelapor</label>
+            <input type="text" id="reportReporterName" required placeholder="Nama kamu" />
+          </div>
+          <div class="form-group">
+            <label for="reportReporterPhone">No. WA / Kontak</label>
+            <input type="text" id="reportReporterPhone" placeholder="08xxxxxxxxxx" />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="reportReporterEmail">Email Pelapor</label>
+          <input type="email" id="reportReporterEmail" placeholder="nama@email.com" />
+        </div>
+
+        <div class="form-group">
+          <label for="reportCategory">Kategori Masalah</label>
+          <select id="reportCategory" required>
+            <option value="Kendala Login / Akun">Kendala Login / Akun</option>
+            <option value="Kesalahan Data Sekolah">Kesalahan Data Sekolah / Master Data</option>
+            <option value="Kendala Input Anggota / Asisten">Kendala Input Anggota / Asisten</option>
+            <option value="Tampilan / Bug Aplikasi">Tampilan / Bug Aplikasi</option>
+            <option value="Lainnya">Lainnya</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="reportTitle">Judul Singkat Masalah</label>
+          <input type="text" id="reportTitle" required placeholder="Contoh: Nama sekolah belum muncul di daftar" />
+        </div>
+
+        <div class="form-group">
+          <label for="reportDescription">Detail Penjelasan Masalah</label>
+          <textarea id="reportDescription" rows="4" required placeholder="Jelaskan kronologi atau detail masalah yang kamu alami..."></textarea>
+        </div>
+
+        <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:6px;">
+          <button type="button" class="btn btn-outline" onclick="closeModal('issueReportModal')">Batal</button>
+          <button type="submit" id="btnSubmitIssueReport" class="btn btn-primary">
+            <i class="ri-send-plane-fill"></i> Kirim Laporan
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL POP-UP PENCARIAN & PILIHAN SEKOLAH -->
+  <div class="modal-backdrop" id="schoolPickerModal">
+    <div class="modal-card">
+      <button type="button" class="modal-close" onclick="closeModal('schoolPickerModal')"><i class="ri-close-line"></i></button>
+      <h3>Cari & Pilih Sekolah</h3>
+      <p class="modal-sub" id="schoolPickerSubtitle">Ketik nama sekolah untuk memfilter pilihan.</p>
+      <div class="form-group" style="margin-top: 12px;">
+        <input
+          type="text"
+          id="schoolPickerSearchInput"
+          placeholder="Ketik nama sekolah..."
+          oninput="filterSchoolPickerList(this.value)"
+        />
+      </div>
+      <div id="schoolPickerList" class="school-picker-results" style="margin-top: 12px;"></div>
+    </div>
+  </div>
+
+  <!-- MODAL POP-UP RIWAYAT PER TAHUN SEKOLAH -->
+  <div class="modal-backdrop" id="schoolHistoryModal">
+    <div class="modal-card">
+      <button type="button" class="modal-close" onclick="closeModal('schoolHistoryModal')"><i class="ri-close-line"></i></button>
+      <div id="schoolHistoryModalBody"></div>
+    </div>
   </div>
 
   <!-- MODAL DETAIL -->
@@ -306,6 +527,13 @@
       <h3>Profil Akun Fasilitator</h3>
       <p class="modal-sub">Perubahan disimpan di data base</p>
       <div id="myAccountBody"></div>
+    </div>
+  </div>
+
+  <div id="fasilDetailModal" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.55); z-index:9999; align-items:center; justify-content:center; padding:16px;">
+    <div style="background:#ffffff; border-radius:16px; max-width:680px; width:100%; max-height:86vh; overflow-y:auto; padding:20px; position:relative; border:1px solid #e2e8f0;">
+      <button type="button" onclick="closeFasilDetailModal()" style="position:absolute; top:14px; right:14px; border:1px solid #cbd5e1; background:#f8fafc; border-radius:8px; width:32px; height:32px; cursor:pointer; font-weight:700;">✕</button>
+      <div id="fasilDetailModalBody"></div>
     </div>
   </div>
 
