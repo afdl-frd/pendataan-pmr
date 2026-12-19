@@ -44,6 +44,77 @@ const cropState = {
   lastY: 0
 };
 
+function normalizeSchoolKey(name = "") {
+  return String(name || "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+function findMasterSchoolMatch(school = {}) {
+  const list = publicDb?.masterSchools || [];
+  const targetKey = normalizeSchoolKey(school.schoolName);
+  return list.find(ms => {
+    if (school.schoolId && ms.id && String(school.schoolId) === String(ms.id)) return true;
+    return targetKey && normalizeSchoolKey(ms.schoolName) === targetKey;
+  });
+}
+
+function parseCoordNumber(val) {
+  if (typeof val === "number") return Number.isFinite(val) ? val : null;
+  if (val === null || val === undefined) return null;
+  const cleaned = String(val).trim().replace(",", ".");
+  if (!cleaned) return null;
+  const num = Number(cleaned);
+  return Number.isFinite(num) ? num : null;
+}
+
+function resolveSchoolCoordinates(rawLat, rawLng, districtId, idx = 0) {
+  let lat = parseCoordNumber(rawLat);
+  let lng = parseCoordNumber(rawLng);
+
+  // Deteksi jika lat dan lng tertukar (lng Pontianak ~109, lat ~ -0.3..0.3)
+  if (lat !== null && lng !== null && Math.abs(lat) > 90 && Math.abs(lng) <= 90) {
+    const tmp = lat;
+    lat = lng;
+    lng = tmp;
+  }
+
+  const validLat = lat !== null && lat >= -90 && lat <= 90 && lat !== 0;
+  const validLng = lng !== null && lng >= -180 && lng <= 180 && lng !== 0;
+
+  if (validLat && validLng) {
+    return { lat, lng, source: "database" };
+  }
+
+  const fallback = ApiService.computeSchoolCoords(districtId, idx);
+  return {
+    lat: Number(fallback.lat),
+    lng: Number(fallback.lng),
+    source: "fallback"
+  };
+}
+
+function resolveFacilitatorPhotoUrl(rawUrl, fallbackName = "Fasilitator") {
+  const clean = String(rawUrl || "").trim();
+  const fallback = `https://ui-avatars.com/api/?name=${encodeURIComponent(fallbackName)}&background=e11d48&color=fff&size=200`;
+  if (!clean) return fallback;
+
+  const viewMatch = clean.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+  if (clean.includes("drive.google.com/uc") && viewMatch) {
+    return `https://drive.google.com/thumbnail?id=${viewMatch[1]}&sz=w400`;
+  }
+  const fileMatch = clean.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/);
+  if (fileMatch) {
+    return `https://drive.google.com/thumbnail?id=${fileMatch[1]}&sz=w400`;
+  }
+  return clean;
+}
+
+function getFallbackAvatarUrl(name = "Fasilitator") {
+  return `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=e11d48&color=fff&size=200`;
+}
+
 function setUploadProgress(pct, label, show = true) {
   const box = document.getElementById("profileUploadProgressBox");
   const fill = document.getElementById("profileUploadProgressFill");
@@ -302,7 +373,7 @@ function mergeSchoolLists(primaryList, fallbackList) {
   (fallbackList || []).forEach(fb => {
     if (!fb || !fb.schoolName) return;
     const exists = result.some(
-      p => String(p.schoolName || "").trim().toLowerCase() === String(fb.schoolName || "").trim().toLowerCase()
+      p => normalizeSchoolKey(p.schoolName) === normalizeSchoolKey(fb.schoolName)
     );
     if (!exists) {
       result.push(fb);
@@ -618,7 +689,7 @@ function bindAuthGateEvents() {
       const photoPreview = document.getElementById("regPhotoPreview");
       const photoSrc = (photoPreview && photoPreview.src)
         ? photoPreview.src
-        : `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=e11d48&color=fff&size=200`;
+        : getFallbackAvatarUrl(name);
       const btn = document.getElementById("btnSubmitReg");
 
       const exists = (publicDb?.facilitators || []).some(
@@ -681,7 +752,7 @@ function bindAuthGateEvents() {
         statusBox.className = res.mode === "cloud" ? "status-banner success" : "status-banner error";
         statusBox.textContent = res.mode === "cloud"
           ? "Akun terdaftar di server. Menunggu persetujuan Admin PMI."
-          : "Akun hanya tersimpan lokal. Cek URL Web App Google Sheets.";
+          : "Akun hanya tersimpan lokal..";
         statusBox.style.display = "block";
       }
     });
@@ -694,10 +765,20 @@ function handlePhotoUpload(event, imgId) {
 
 function renderNavUser() {
   if (!currentFacilitator) return;
+  const name = currentFacilitator.name || "Fasilitator";
   const nameEl = document.getElementById("navUserName");
   const photoEl = document.getElementById("navUserPhoto");
-  if (nameEl) nameEl.textContent = currentFacilitator.name || "Fasilitator";
-  if (photoEl) photoEl.src = currentFacilitator.photo || currentFacilitator.photoUrl || "";
+  if (nameEl) nameEl.textContent = name;
+  if (photoEl) {
+    photoEl.onerror = () => {
+      photoEl.onerror = null;
+      photoEl.src = getFallbackAvatarUrl(name);
+    };
+    photoEl.src = resolveFacilitatorPhotoUrl(
+      currentFacilitator.photo || currentFacilitator.photoUrl,
+      name
+    );
+  }
 }
 
 function logoutFacilitator() {
@@ -923,7 +1004,7 @@ function onSchoolSelectionChanged(blockIdx) {
   const addressInput = block.querySelector(".school-address");
 
   const chosenName = schoolSelect ? schoolSelect.value : "";
-  const masterMatch = (publicDb?.masterSchools || []).find(ms => ms.schoolName === chosenName);
+  const masterMatch = findMasterSchoolMatch({ schoolName: chosenName });
 
   if (masterMatch) {
     if (distSelect && masterMatch.districtId) {
@@ -956,7 +1037,7 @@ function openSchoolPickerModal(blockIdx) {
   if (subtitle) {
     subtitle.textContent = distObj
       ? `Menampilkan sekolah di Kecamatan ${distObj.name} (${activePickerItems.length} sekolah).`
-      : `Menampilkan seluruh sekolah di database (${activePickerItems.length} sekolah).`;
+      : `Menampilkan seluruh sekolah (${activePickerItems.length} sekolah).`;
   }
 
   const searchInput = document.getElementById("schoolPickerSearchInput");
@@ -1016,7 +1097,7 @@ function selectSchoolFromPicker(schoolName) {
   const block = document.querySelector(`.school-block[data-block-index="${activePickerBlockIdx}"]`);
   if (!block) return;
 
-  const masterMatch = (publicDb?.masterSchools || []).find(ms => ms.schoolName === schoolName);
+  const masterMatch = findMasterSchoolMatch({ schoolName });
   const distSelect = block.querySelector(".school-district");
   const schoolSelect = block.querySelector(".school-select");
 
@@ -1094,7 +1175,7 @@ function buildSchoolBlockHtml(s = {}, idx = 0) {
   ).join("");
 
   const schoolOptionsHtml = buildSchoolSelectOptionsHtml(s.districtId || "", s.schoolName || "");
-  const masterMatch = (publicDb?.masterSchools || []).find(ms => ms.schoolName === (s.schoolName || ""));
+  const masterMatch = findMasterSchoolMatch(s);
   const addressVal = getSchoolAddressFromMatch(masterMatch, s);
   const assistants = Array.isArray(s.assistants) ? s.assistants : [];
   const asstHtml = assistants.map((a, aIdx) => buildAssistantRowHtml(idx, aIdx, a)).join("");
@@ -1136,7 +1217,7 @@ function buildSchoolBlockHtml(s = {}, idx = 0) {
 
       <div class="form-row">
         <div class="form-group">
-          <label>Alamat Sekolah (Terkunci dari Database)</label>
+          <label>Alamat Sekolah Terkunci</label>
           <input type="text" class="school-address" value="${escapeAttr(addressVal)}" readonly style="background:#f1f5f9; color:#334155; font-weight:600; cursor:not-allowed;">
         </div>
       </div>
@@ -1273,7 +1354,7 @@ function collectSchoolsFromEditor() {
 
   return blocks.map((blk, idx) => {
     const schoolName = blk.querySelector(".school-select")?.value.trim() || "";
-    const masterMatch = (publicDb?.masterSchools || []).find(ms => ms.schoolName === schoolName);
+    const masterMatch = findMasterSchoolMatch({ schoolName });
     const distId = blk.querySelector(".school-district")?.value || masterMatch?.districtId || "pontianak-kota";
     const distObj = ApiService.getDistrictById(distId);
     const prevSchool = (currentFacilitator?.managedSchools || [])[idx] || {};
@@ -1288,9 +1369,16 @@ function collectSchoolsFromEditor() {
     const maleMembers = parseInt(String(blk.querySelector(".school-male")?.value || "0").replace(/[^0-9]/g, ""), 10) || 0;
     const femaleMembers = parseInt(String(blk.querySelector(".school-female")?.value || "0").replace(/[^0-9]/g, ""), 10) || 0;
 
-    const fallbackCoords = ApiService.computeSchoolCoords(distId, idx);
-    const lat = masterMatch?.lat ? Number(masterMatch.lat) : (prevSchool.lat ? Number(prevSchool.lat) : fallbackCoords.lat);
-    const lng = masterMatch?.lng ? Number(masterMatch.lng) : (prevSchool.lng ? Number(prevSchool.lng) : fallbackCoords.lng);
+    const masterLat = masterMatch?.lat ?? masterMatch?.latitude;
+    const masterLng = masterMatch?.lng ?? masterMatch?.longitude;
+    const coords = resolveSchoolCoordinates(
+      masterLat ?? prevSchool.lat,
+      masterLng ?? prevSchool.lng,
+      distId,
+      idx
+    );
+    const lat = coords.lat;
+    const lng = coords.lng;
 
     const assistants = Array.from(blk.querySelectorAll(".asst-row-card")).map(row => ({
       name: row.querySelector(".asst-name")?.value.trim() || "",
@@ -1414,7 +1502,7 @@ async function saveManagedSchools() {
   renderPublicFasilGrid();
 
   alert(res.mode === "cloud"
-    ? "Data sekolah & asisten berhasil disimpan ke Google Sheets!"
+    ? "Data sekolah & asisten berhasil disimpan"
     : "Data sekolah & asisten berhasil disimpan ke penyimpanan lokal.");
 }
 
@@ -1555,15 +1643,21 @@ function getAllApprovedSchoolItems() {
     (f.managedSchools || []).forEach((s, idx) => {
       if (!s.schoolName) return;
       const distId = s.districtId || "pontianak-kota";
-      const coords = (s.lat && s.lng)
-        ? { lat: Number(s.lat), lng: Number(s.lng) }
-        : ApiService.computeSchoolCoords(distId, idx);
+      const masterMatch = findMasterSchoolMatch(s);
+      const masterLat = masterMatch?.lat ?? masterMatch?.latitude;
+      const masterLng = masterMatch?.lng ?? masterMatch?.longitude;
+      const coords = resolveSchoolCoordinates(
+        masterLat ?? s.lat,
+        masterLng ?? s.lng,
+        distId,
+        idx
+      );
 
       items.push({
         schoolName: s.schoolName,
         districtId: distId,
         districtName: s.districtName || ApiService.getDistrictById(distId).name,
-        address: s.address || s.alamat || "-",
+        address: s.address || s.alamat || masterMatch?.address || "-",
         schoolEmail: s.schoolEmail || "-",
         schoolSocialUrl: s.schoolSocialUrl || "",
         leaderName: String(s.leaderName || s.chairmanName || "-").toUpperCase(),
@@ -1578,7 +1672,8 @@ function getAllApprovedSchoolItems() {
         facilitatorPhone: f.phone || "-",
         pmiRole: f.pmiRole || "TSR",
         lat: coords.lat,
-        lng: coords.lng
+        lng: coords.lng,
+        coordSource: coords.source
       });
     });
   });
@@ -1672,6 +1767,7 @@ function renderMapAndSchools() {
       <div style="min-width:190px;">
         <strong style="font-size:13px;">${escapeHtml(item.schoolName)}</strong><br>
         <span style="font-size:11.5px; color:${color}; font-weight:700;">${escapeHtml(item.districtName)}</span><br>
+        <span style="font-size:11px; color:#64748b;">Koordinat: ${item.lat.toFixed(6)}, ${item.lng.toFixed(6)} (${item.coordSource})</span><br>
         <span style="font-size:11.5px;">Ketua: <strong>${escapeHtml(item.leaderName)}</strong></span><br>
         <span style="font-size:11.5px;">Anggota: <strong>${item.maleMembers + item.femaleMembers}</strong> (${item.maleMembers} L / ${item.femaleMembers} P)</span><br>
         <span style="font-size:11.5px;">Fasil: <strong>${escapeHtml(item.facilitatorName)}</strong></span><br>
@@ -1716,7 +1812,7 @@ function openPublicSchoolDetailModal(itemIdx) {
           const badgeColor = statusLabel === "Terdata" ? "#16a34a" : "#d97706";
           return `<li>
             <strong>${escapeHtml(a.name)}</strong>
-            (${escapeHtml(normalizeAssistantRole(a.pmiRole || a.role))} • ${a.gender === "P" ? "Perempuan" : "Laki-Laki"} • ${escapeHtml(a.phone || "-")})
+            (${escapeHtml(normalizeAssistantRole(a.pmiRole || a.role))} • ${a.gender === "P" ? "Perempuan" : "Laki-Laki"})
             • <span style="color:${badgeColor}; font-weight:700;">${escapeHtml(statusLabel)}</span>
           </li>`;
         }).join("")}
@@ -1749,7 +1845,7 @@ function openPublicSchoolDetailModal(itemIdx) {
     <div style="font-size:12.5px; color:#334155; margin-bottom:12px;">
       Alamat: <strong>${escapeHtml(item.address)}</strong><br>
       Email Sekolah: <strong>${escapeHtml(item.schoolEmail)}</strong><br>
-      No. HP Pembina: <strong>${escapeHtml(item.advisorPhone)}</strong>
+      Koordinat: <strong>${item.lat.toFixed(6)}, ${item.lng.toFixed(6)}</strong> (${escapeHtml(item.coordSource)})<br>
     </div>
 
     <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:12px;">
@@ -1845,7 +1941,7 @@ async function submitIssueReportForm(event) {
   closeModal("issueReportModal");
 
   alert(sentToCloud
-    ? "Terima kasih! Laporan masalah kamu sudah tercatat di Google Sheets Admin."
+    ? "Terima kasih! Laporan masalah kamu sudah tercatat."
     : "Laporan masalah berhasil disimpan secara lokal.");
 }
 
@@ -1855,14 +1951,16 @@ function openMyAccountModal() {
   const body = document.getElementById("myAccountBody");
   if (!modal || !body) return;
 
-  const photoSrc = currentFacilitator.photo ||
-    currentFacilitator.photoUrl ||
-    `https://ui-avatars.com/api/?name=${encodeURIComponent(currentFacilitator.name || "Fasil")}&background=e11d48&color=fff&size=200`;
+  const name = currentFacilitator.name || "Fasil";
+  const photoSrc = resolveFacilitatorPhotoUrl(
+    currentFacilitator.photo || currentFacilitator.photoUrl,
+    name
+  );
 
   body.innerHTML = `
     <form id="editMyAccountForm" class="form-stack" style="margin-top:12px;" onsubmit="saveMyAccountProfile(event)">
       <div class="photo-upload-box">
-        <img id="editAccPhotoPreview" src="${escapeAttr(photoSrc)}" alt="Foto Profil" />
+        <img id="editAccPhotoPreview" src="${escapeAttr(photoSrc)}" alt="Foto Profil" onerror="this.onerror=null;this.src='${escapeAttr(getFallbackAvatarUrl(name))}';" />
         <div>
           <label for="editAccPhotoInput" class="btn btn-outline btn-sm-upload">
             <i class="ri-camera-line"></i> Ganti Foto (Crop 1:1)
@@ -2003,13 +2101,16 @@ function renderPublicFasilGrid() {
     const schools = f.managedSchools || [];
     const schoolNames = schools.map(s => s.schoolName).filter(Boolean).join(", ") || "Belum ada sekolah";
     const totalSiswa = schools.reduce((sum, s) => sum + Number(s.maleMembers || 0) + Number(s.femaleMembers || 0), 0);
+    const name = f.name || "Fasilitator";
+    const photoUrl = resolveFacilitatorPhotoUrl(f.photo || f.photoUrl, name);
+    const fallbackUrl = getFallbackAvatarUrl(name);
 
     return `
       <div class="fasil-card">
         <div class="fasil-top">
-          <img src="${escapeHtml(f.photo || f.photoUrl)}" alt="${escapeHtml(f.name)}">
+          <img src="${escapeHtml(photoUrl)}" alt="${escapeHtml(name)}" onerror="this.onerror=null;this.src='${escapeHtml(fallbackUrl)}';">
           <div>
-            <h4>${escapeHtml(f.name)}</h4>
+            <h4>${escapeHtml(name)}</h4>
             <div style="font-size:12px; color:#64748b;">${escapeHtml(f.pmiRole || "TSR")} • ${f.gender === "P" ? "Perempuan" : "Laki-Laki"}</div>
           </div>
         </div>

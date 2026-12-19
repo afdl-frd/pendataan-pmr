@@ -16,7 +16,7 @@
   <meta property="og:type" content="website" />
   <meta property="og:title" content="SIAMO Fasilitator PMR - PMI Kota Pontianak" />
   <meta property="og:description" content="Portal pendataan fasilitator, data sekolah PMR, peta wilayah Kota Pontianak, dan buku materi PMR." />
-  <meta property="og:image" content="asssets/icon-512.png" />
+  <meta property="og:image" content="asssets/ico.png" />
 
   <!-- Ikon Web & Aplikasi (Favicon + Apple Touch Icon + PWA Manifest) -->
   <link rel="icon" type="image/png" sizes="32x32" href="asssets/icon-192.png" />
@@ -127,17 +127,6 @@
       <span id="cropZoomLabel">100%</span>
     </div>
 
-    <!-- Progres -->
-    <div id="cropProgressWrap" style="display:none; margin-bottom:12px;">
-      <div style="display:flex; justify-content:space-between; font-size:12px; color:#334155; margin-bottom:4px;">
-        <span id="cropProgressText">Memproses...</span>
-        <span id="cropProgressPct">0%</span>
-      </div>
-      <div style="width:100%; height:8px; background:#e2e8f0; border-radius:999px; overflow:hidden;">
-        <div id="cropProgressBar" style="width:0%; height:100%; background:#e11d48; transition:width 0.2s ease;"></div>
-      </div>
-    </div>
-
     <div style="display:flex; justify-content:flex-end; gap:8px;">
       <button type="button" class="btn btn-outline" onclick="closeAvatarCropModal()">Batal</button>
       <button type="button" id="btnApplyCrop" class="btn btn-primary" onclick="applyCroppedAvatar()">Gunakan Foto</button>
@@ -181,7 +170,7 @@
             </div>
             <div class="form-group">
               <label for="regPhone">Nomor WA Fasil</label>
-              <input type="text" id="regPhone" required placeholder="6281234567890" />
+              <input type="text" id="regPhone" required placeholder="08xxxxxxxxxx" />
             </div>
           </div>
 

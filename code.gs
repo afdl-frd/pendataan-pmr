@@ -98,7 +98,7 @@ function savePhotoDataUrlToDrive(dataUrl, fileName) {
   const folder = getOrCreatePhotoFolder();
   const file = folder.createFile(blob);
   file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
-  return `https://drive.google.com/uc?export=view&id=${file.getId()}`;
+  return `https://drive.google.com/thumbnail?id=${file.getId()}&sz=w400`;
 }
 
 function getDefaultYearConfig() {

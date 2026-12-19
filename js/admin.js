@@ -12,70 +12,72 @@ let schoolBarChartInstance = null;
 let schoolPieChartInstance = null;
 
 const expandedSchoolKeys = new Set();
-const ADMIN_STATUS_KEY = "siamo_admin_fasil_status";
-const ADMIN_FASL_SCHOOLS_KEY = "siamo_fasil_managed_schools";
+const LEGACY_ADMIN_STATUS_KEY = "siamo_admin_fasil_status";
+const LEGACY_ADMIN_FASL_SCHOOLS_KEY = "siamo_fasil_managed_schools";
 
-function getAdminStatusMap() {
+function clearLegacyAdminLocalKeys() {
   try {
-    const raw = localStorage.getItem(ADMIN_STATUS_KEY);
-    const parsed = raw ? JSON.parse(raw) : {};
-    return parsed && typeof parsed === "object" ? parsed : {};
+    localStorage.removeItem(LEGACY_ADMIN_STATUS_KEY);
+    localStorage.removeItem(LEGACY_ADMIN_FASL_SCHOOLS_KEY);
   } catch (e) {
-    return {};
+    // Abaikan jika storage diblokir
   }
 }
 
-function setAdminStatusMap(id, status) {
-  const map = getAdminStatusMap();
-  map[String(id)] = status;
-  localStorage.setItem(ADMIN_STATUS_KEY, JSON.stringify(map));
+function normalizeSchoolKey(name = "") {
+  return String(name || "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
 }
 
-function getAdminSchoolsMap() {
-  try {
-    const raw = localStorage.getItem(ADMIN_FASL_SCHOOLS_KEY);
-    const parsed = raw ? JSON.parse(raw) : {};
-    return parsed && typeof parsed === "object" ? parsed : {};
-  } catch (e) {
-    return {};
+function parseCoordNumber(val) {
+  if (typeof val === "number") return Number.isFinite(val) ? val : null;
+  if (val === null || val === undefined) return null;
+  const cleaned = String(val).trim().replace(",", ".");
+  if (!cleaned) return null;
+  const num = Number(cleaned);
+  return Number.isFinite(num) ? num : null;
+}
+
+function findMasterSchoolMatch(school = {}) {
+  const list = adminDb?.masterSchools || [];
+  const targetKey = normalizeSchoolKey(school.schoolName || school.namaSekolah);
+  return list.find(ms => {
+    if (school.schoolId && ms.id && String(school.schoolId) === String(ms.id)) return true;
+    return targetKey && normalizeSchoolKey(ms.schoolName) === targetKey;
+  });
+}
+
+function resolveAdminSchoolCoords(school = {}) {
+  const masterMatch = findMasterSchoolMatch(school);
+  let lat = parseCoordNumber(masterMatch?.lat ?? masterMatch?.latitude ?? school.lat);
+  let lng = parseCoordNumber(masterMatch?.lng ?? masterMatch?.longitude ?? school.lng);
+
+  if (lat !== null && lng !== null && Math.abs(lat) > 90 && Math.abs(lng) <= 90) {
+    const tmp = lat;
+    lat = lng;
+    lng = tmp;
   }
-}
 
-function mergeAdminSchools(cloudSchools, localSchools) {
-  const base = Array.isArray(cloudSchools) ? cloudSchools.slice() : [];
-  (localSchools || []).forEach(ls => {
-    if (!ls || !ls.schoolName) return;
-    const exists = base.some(
-      cs => String(cs.schoolName || "").trim().toLowerCase() === String(ls.schoolName || "").trim().toLowerCase()
-    );
-    if (!exists) base.push(ls);
-  });
-  return base;
-}
+  if (
+    lat !== null &&
+    lng !== null &&
+    lat >= -90 &&
+    lat <= 90 &&
+    lat !== 0 &&
+    lng >= -180 &&
+    lng <= 180 &&
+    lng !== 0
+  ) {
+    return { lat, lng, source: masterMatch ? "masterSchools" : "sheet" };
+  }
 
-function applySavedFacilitatorSync() {
-  if (!adminDb || !Array.isArray(adminDb.facilitators)) return;
-  const statusMap = getAdminStatusMap();
-  const schoolsMap = getAdminSchoolsMap();
-
-  adminDb.facilitators = adminDb.facilitators.map(f => {
-    const updated = Object.assign({}, f);
-    if (statusMap[String(f.id)]) {
-      updated.status = statusMap[String(f.id)];
-    }
-    const localSchools = schoolsMap[String(f.id)];
-    if (Array.isArray(localSchools) && localSchools.length > 0) {
-      updated.managedSchools = Array.isArray(f.managedSchools) && f.managedSchools.length > 0
-        ? mergeAdminSchools(f.managedSchools, localSchools)
-        : localSchools;
-    } else if (!Array.isArray(updated.managedSchools)) {
-      updated.managedSchools = [];
-    }
-    return updated;
-  });
+  return null;
 }
 
 document.addEventListener("DOMContentLoaded", async () => {
+  clearLegacyAdminLocalKeys();
   bindAdminForms();
   await reloadFromCloud();
 });
@@ -105,7 +107,6 @@ function bindAdminForms() {
       }, adminDb);
 
       adminDb = res.db;
-      applySavedFacilitatorSync();
       renderYearPeriodPanel();
       renderOverviewTab();
 
@@ -116,7 +117,7 @@ function bindAdminForms() {
 
       alert(res.mode === "cloud"
         ? `Tahun pengisian ${yearVal} (${statusVal === "open" ? "Dibuka" : "Ditutup"}) tersimpan ke server & terkunci di publik.`
-        : `Tahun pengisian ${yearVal} tersimpan di penyimpanan lokal.`);
+        : `Tahun pengisian ${yearVal} tersimpan.`);
     });
   }
 
@@ -128,8 +129,8 @@ function bindAdminForms() {
       const districtId = document.getElementById("msDistrict")?.value || "";
       const schoolName = document.getElementById("msName")?.value.trim() || "";
       const address = document.getElementById("msAddress")?.value.trim() || "";
-      const lat = Number(document.getElementById("msLat")?.value);
-      const lng = Number(document.getElementById("msLng")?.value);
+      const lat = parseCoordNumber(document.getElementById("msLat")?.value);
+      const lng = parseCoordNumber(document.getElementById("msLng")?.value);
 
       if (!schoolName) return;
 
@@ -144,12 +145,11 @@ function bindAdminForms() {
         districtId,
         schoolName,
         address,
-        lat,
-        lng
+        lat: lat ?? "",
+        lng: lng ?? ""
       }, adminDb);
 
       adminDb = res.db;
-      applySavedFacilitatorSync();
       resetMasterSchoolForm();
       renderMasterSchoolTab();
       renderOverviewTab();
@@ -180,7 +180,6 @@ function bindAdminForms() {
 
       const res = await ApiService.addBook({ title, category, level, url }, adminDb);
       adminDb = res.db;
-      applySavedFacilitatorSync();
       bookForm.reset();
       renderBooksTab();
 
@@ -196,14 +195,14 @@ async function reloadFromCloud() {
   const statusEl = document.getElementById("adminSyncStatus");
   if (statusEl) statusEl.textContent = "Sinkronisasi data...";
 
-  const fetched = await ApiService.fetchDatabase();
-  adminDb = fetched.db;
-  applySavedFacilitatorSync();
+  clearLegacyAdminLocalKeys();
+  const fetched = await ApiService.fetchDatabase({ bypassCache: true, disableLocalFallback: true });
+  adminDb = fetched?.db || { facilitators: [], masterSchools: [], books: [] };
 
   if (statusEl) {
-    statusEl.textContent = fetched.mode === "cloud"
+    statusEl.textContent = fetched?.mode === "cloud"
       ? "Terhubung ke Google Sheets (Cloud)"
-      : (fetched.mode === "offline-fallback" ? "Mode Cadangan Lokal" : "Mode Lokal");
+      : "Respons Cloud / Tanpa Cache Lokal";
   }
 
   renderAllAdminViews();
@@ -301,11 +300,15 @@ function renderAssistantListHtml(assistants = []) {
 }
 
 function normalizeAdminSchoolDetail(fasil = {}, school = {}, fallbackDistrictId = "pontianak-kota") {
-  const distId = school.districtId || school.kecamatanId || fallbackDistrictId;
-  const distName = school.districtName || school.kecamatan || (typeof ApiService !== "undefined" && ApiService.getDistrictById ? ApiService.getDistrictById(distId).name : distId);
+  const masterMatch = findMasterSchoolMatch(school);
+  const distId = school.districtId || school.kecamatanId || masterMatch?.districtId || fallbackDistrictId;
+  const distName = school.districtName || school.kecamatan || masterMatch?.districtName || (typeof ApiService !== "undefined" && ApiService.getDistrictById ? ApiService.getDistrictById(distId).name : distId);
   const fasilName = fasil.name || fasil.nama || school.facilitatorName || "-";
   const fasilPhone = fasil.phone || fasil.wa || fasil.whatsapp || fasil.noHp || school.facilitatorPhone || "-";
-  const fasilPhoto = fasil.photo || fasil.photoUrl || fasil.avatar || school.facilitatorPhoto || `https://ui-avatars.com/api/?name=${encodeURIComponent(fasilName)}&background=e11d48&color=fff&size=200`;
+  const fasilPhoto = resolveFacilitatorPhotoUrl(
+    fasil.photo || fasil.photoUrl || fasil.avatar || school.facilitatorPhoto || "",
+    fasilName
+  );
   const fasilRole = fasil.pmiRole || fasil.role || school.pmiRole || "TSR";
 
   const advisorName = school.advisorName || school.pembinaName || school.pembina || "-";
@@ -316,7 +319,7 @@ function normalizeAdminSchoolDetail(fasil = {}, school = {}, fallbackDistrictId 
   const femaleMembers = Number(school.femaleMembers ?? school.female ?? school.cewek ?? school.perempuan ?? 0) || 0;
   const schoolEmail = school.schoolEmail || school.email || "-";
   const schoolSocialUrl = school.schoolSocialUrl || school.socialUrl || school.instagram || "";
-  const address = school.address || school.alamat || "-";
+  const address = masterMatch?.address || school.address || school.alamat || "-";
   const dataYear = school.dataYear || school.year || adminDb?.yearConfig?.activeYear || new Date().getFullYear();
   const assistants = Array.isArray(school.assistants) ? school.assistants : [];
 
@@ -351,6 +354,7 @@ function getApprovedSchoolRows() {
       const male = Number(s.maleMembers || 0);
       const female = Number(s.femaleMembers || 0);
       const detail = normalizeAdminSchoolDetail(f, s, s.districtId);
+      const coords = resolveAdminSchoolCoords(s);
       rows.push({
         ...detail,
         key: `${f.id || "fasil"}__${idx}__${s.schoolName}`,
@@ -358,7 +362,10 @@ function getApprovedSchoolRows() {
         femaleMembers: female,
         total: male + female,
         assistantCount: Number(s.assistantCount || (s.assistants ? s.assistants.length : 0)),
-        history: Array.isArray(s.history) ? s.history : []
+        history: Array.isArray(s.history) ? s.history : [],
+        lat: coords?.lat ?? null,
+        lng: coords?.lng ?? null,
+        coordSource: coords?.source ?? "none"
       });
     });
   });
@@ -887,7 +894,7 @@ function renderFacilitatorsTab() {
         <tr>
           <td>
             <div style="display:flex; align-items:center; gap:10px;">
-              <img src="${escapeHtml(f.photo)}" alt="" style="width:36px; height:36px; border-radius:50%; object-fit:cover;">
+              <img src="${escapeHtml(resolveFacilitatorPhotoUrl(f.photo || f.photoUrl, f.name))}" alt="" style="width:36px; height:36px; border-radius:50%; object-fit:cover;">
               <div><strong>${escapeHtml(f.name)}</strong><br><small>${escapeHtml(f.pmiRole || "")}</small></div>
             </div>
           </td>
@@ -920,7 +927,7 @@ function renderFacilitatorsTab() {
           <tr>
             <td>
               <div style="display:flex; align-items:center; gap:10px;">
-                <img src="${escapeHtml(f.photo)}" alt="" style="width:36px; height:36px; border-radius:50%; object-fit:cover;">
+                <img src="${escapeHtml(resolveFacilitatorPhotoUrl(f.photo || f.photoUrl, f.name))}" alt="" style="width:36px; height:36px; border-radius:50%; object-fit:cover;">
                 <div><strong>${escapeHtml(f.name)}</strong><br><small>${escapeHtml(f.phone)}</small></div>
               </div>
             </td>
@@ -993,7 +1000,7 @@ function openFacilitatorDetailModal(fasilId) {
 
   body.innerHTML = `
     <div style="display:flex; align-items:center; gap:12px; margin-bottom:14px;">
-      <img src="${escapeHtml(f.photo)}" alt="" style="width:52px; height:52px; border-radius:50%; object-fit:cover; border:2px solid #e11d48;">
+      <img src="${escapeHtml(resolveFacilitatorPhotoUrl(f.photo || f.photoUrl, f.name))}" alt="" style="width:52px; height:52px; border-radius:50%; object-fit:cover; border:2px solid #e11d48;">
       <div>
         <h3 style="margin:0;">${escapeHtml(f.name || "-")}</h3>
         <div style="font-size:12.5px; color:#64748b;">Peran: <strong>${escapeHtml(f.pmiRole || "TSR")}</strong> • Status: <strong>${escapeHtml(f.status || "-")}</strong></div>
@@ -1031,26 +1038,16 @@ async function setFacilitatorStatus(fasilId, status) {
   const target = (adminDb.facilitators || []).find(f => String(f.id) === String(fasilId));
   if (!target) return;
   target.status = status;
-  setAdminStatusMap(fasilId, status);
   const res = await ApiService.saveFacilitator(target, adminDb, false);
   adminDb = res.db;
-  applySavedFacilitatorSync();
   renderAllAdminViews();
 }
 
 async function removeFacilitator(fasilId) {
   if (!confirm("Hapus data fasilitator ini?")) return;
-  const map = getAdminStatusMap();
-  delete map[String(fasilId)];
-  localStorage.setItem(ADMIN_STATUS_KEY, JSON.stringify(map));
-
-  const schoolsMap = getAdminSchoolsMap();
-  delete schoolsMap[String(fasilId)];
-  localStorage.setItem(ADMIN_FASL_SCHOOLS_KEY, JSON.stringify(schoolsMap));
-
+  clearLegacyAdminLocalKeys();
   const res = await ApiService.deleteFacilitator(fasilId, adminDb);
   adminDb = res.db;
-  applySavedFacilitatorSync();
   renderAllAdminViews();
 }
 
@@ -1101,14 +1098,13 @@ function renderMapTab() {
   adminMapMarkers = [];
 
   (adminDb?.facilitators || []).filter(f => f.status === "approved").forEach(f => {
-    (f.managedSchools || []).forEach((s, idx) => {
+    (f.managedSchools || []).forEach(s => {
       if (!s.schoolName) return;
-      const coords = (s.lat && s.lng)
-        ? { lat: Number(s.lat), lng: Number(s.lng) }
-        : ApiService.computeSchoolCoords(s.districtId, idx);
+      const coords = resolveAdminSchoolCoords(s);
+      if (!coords) return;
       const marker = L.marker([coords.lat, coords.lng])
         .addTo(adminMap)
-        .bindPopup(`<strong>${escapeHtml(s.schoolName)}</strong><br>${escapeHtml(s.districtName)}<br>Fasil: ${escapeHtml(f.name)} (${escapeHtml(f.phone || "-")})<br>Ketua: ${escapeHtml(String(s.leaderName || s.chairmanName || "-").toUpperCase())}`);
+        .bindPopup(`<strong>${escapeHtml(s.schoolName)}</strong><br>${escapeHtml(s.districtName)}<br><small>Koordinat: ${coords.lat.toFixed(6)}, ${coords.lng.toFixed(6)} (${coords.source})</small><br>Fasil: ${escapeHtml(f.name)} (${escapeHtml(f.phone || "-")})<br>Ketua: ${escapeHtml(String(s.leaderName || s.chairmanName || "-").toUpperCase())}`);
       adminMapMarkers.push(marker);
     });
   });
@@ -1149,21 +1145,27 @@ function renderMasterSchoolTab() {
     return;
   }
 
-  tbody.innerHTML = filtered.map(ms => `
-    <tr>
-      <td><strong>${escapeHtml(ms.schoolName)}</strong></td>
-      <td>${escapeHtml(ms.districtName)}</td>
-      <td>${escapeHtml(ms.address || "-")}</td>
-      <td>
-        <small>${ms.lat}, ${ms.lng}</small><br>
-        <a href="https://www.google.com/maps?q=${ms.lat},${ms.lng}" target="_blank" style="font-size:12px;">Buka Maps</a>
-      </td>
-      <td style="display:flex; gap:6px; flex-wrap:wrap;">
-        <button type="button" class="btn btn-outline" style="padding:5px 10px; font-size:12px;" onclick="editMasterSchool('${escapeAttr(ms.id)}')">Edit</button>
-        <button type="button" class="btn btn-outline" style="padding:5px 10px; font-size:12px;" onclick="deleteMasterSchoolItem('${escapeAttr(ms.id)}')">Hapus</button>
-      </td>
-    </tr>
-  `).join("");
+  tbody.innerHTML = filtered.map(ms => {
+    const lat = parseCoordNumber(ms.lat);
+    const lng = parseCoordNumber(ms.lng);
+    const latStr = lat !== null ? lat.toFixed(6) : String(ms.lat ?? "");
+    const lngStr = lng !== null ? lng.toFixed(6) : String(ms.lng ?? "");
+    return `
+      <tr>
+        <td><strong>${escapeHtml(ms.schoolName)}</strong></td>
+        <td>${escapeHtml(ms.districtName)}</td>
+        <td>${escapeHtml(ms.address || "-")}</td>
+        <td>
+          <small>${escapeHtml(latStr)}, ${escapeHtml(lngStr)}</small><br>
+          <a href="https://www.google.com/maps?q=${encodeURIComponent(latStr)},${encodeURIComponent(lngStr)}" target="_blank" style="font-size:12px;">Buka Maps</a>
+        </td>
+        <td style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button type="button" class="btn btn-outline" style="padding:5px 10px; font-size:12px;" onclick="editMasterSchool('${escapeAttr(ms.id)}')">Edit</button>
+          <button type="button" class="btn btn-outline" style="padding:5px 10px; font-size:12px;" onclick="deleteMasterSchoolItem('${escapeAttr(ms.id)}')">Hapus</button>
+        </td>
+      </tr>
+    `;
+  }).join("");
 }
 
 function selectMasterDistrict(distId) {
@@ -1174,12 +1176,14 @@ function selectMasterDistrict(distId) {
 function editMasterSchool(id) {
   const ms = (adminDb?.masterSchools || []).find(x => x.id === id);
   if (!ms) return;
+  const lat = parseCoordNumber(ms.lat);
+  const lng = parseCoordNumber(ms.lng);
   document.getElementById("msEditId").value = ms.id;
   document.getElementById("msDistrict").value = ms.districtId;
   document.getElementById("msName").value = ms.schoolName;
   document.getElementById("msAddress").value = ms.address || "";
-  document.getElementById("msLat").value = ms.lat;
-  document.getElementById("msLng").value = ms.lng;
+  document.getElementById("msLat").value = lat !== null ? lat : (ms.lat ?? "");
+  document.getElementById("msLng").value = lng !== null ? lng : (ms.lng ?? "");
   document.getElementById("btnCancelEditMaster").style.display = "inline-flex";
 }
 
@@ -1237,4 +1241,20 @@ function escapeHtml(str = "") {
 
 function escapeAttr(str = "") {
   return String(str).replace(/'/g, "\\'");
+}
+
+function resolveFacilitatorPhotoUrl(rawUrl, fallbackName = "Fasilitator") {
+  const clean = String(rawUrl || "").trim();
+  const fallback = `https://ui-avatars.com/api/?name=${encodeURIComponent(fallbackName)}&background=e11d48&color=fff&size=200`;
+  if (!clean) return fallback;
+
+  const viewMatch = clean.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+  if (clean.includes("drive.google.com/uc") && viewMatch) {
+    return `https://drive.google.com/thumbnail?id=${viewMatch[1]}&sz=w400`;
+  }
+  const fileMatch = clean.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/);
+  if (fileMatch) {
+    return `https://drive.google.com/thumbnail?id=${fileMatch[1]}&sz=w400`;
+  }
+  return clean;
 }
